@@ -41,7 +41,8 @@ type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
 export function AddProjectForm({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  
+  const { toast } = useToast();
+
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: {
