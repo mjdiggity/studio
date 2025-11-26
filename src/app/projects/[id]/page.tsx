@@ -105,8 +105,11 @@ export default function ProjectContractPage() {
           <CardTitle>Contract Summary</CardTitle>
         </CardHeader>
         <CardContent>
-            <div className="space-y-2">
-                <StatListItem
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Column 1: Project Details */}
+              <div className="space-y-2">
+                <h3 className="px-3 text-sm font-semibold text-muted-foreground">Project Details</h3>
+                 <StatListItem
                 label="Client"
                 value={project.client}
                 icon={<User className="h-5 w-5" />}
@@ -121,9 +124,11 @@ export default function ProjectContractPage() {
                 value={new Date(project.finishDate).toLocaleDateString()}
                 icon={<Calendar className="h-5 w-5" />}
                 />
-                
-                <Separator className="my-2" />
+              </div>
 
+              {/* Column 2: Financial Summary */}
+              <div className="space-y-2">
+                 <h3 className="px-3 text-sm font-semibold text-muted-foreground">Financials</h3>
                  <StatListItem
                 label="Contract Total"
                 value={formatCurrency(project.contractTotal)}
@@ -139,10 +144,11 @@ export default function ProjectContractPage() {
                 value={formatCurrency(project.contractTotal + variationsTotal)}
                 icon={<DollarSign className="h-5 w-5" />}
                 />
-                
-                 <Separator className="my-2" />
-                 
-                 <div className='px-3 pt-2 font-semibold'>Action Items</div>
+              </div>
+
+              {/* Column 3: Action Items */}
+              <div className="space-y-2">
+                 <h3 className="px-3 text-sm font-semibold text-muted-foreground">Action Items</h3>
                  <StatListItem
                 label="Open RFIs"
                 value={openRfis.toString()}
@@ -153,6 +159,7 @@ export default function ProjectContractPage() {
                 value={pendingEots.toString()}
                 icon={<Clock className="h-5 w-5" />}
                 />
+              </div>
             </div>
         </CardContent>
       </Card>
