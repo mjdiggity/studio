@@ -16,8 +16,9 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { PlusCircle, Settings, Download } from 'lucide-react';
+import { PlusCircle, Settings, Download, Edit } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim } from '@/lib/types';
 import { useEffect, useState } from 'react';
@@ -133,9 +134,17 @@ export default function ProjectClaimsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon">
-                      <Download className="h-4 w-4" />
-                    </Button>
+                    {claim.status === 'Draft' ? (
+                        <Link href={`/projects/${projectId}/claims/${claim.id}`}>
+                            <Button variant="ghost" size="icon">
+                                <Edit className="h-4 w-4" />
+                            </Button>
+                        </Link>
+                    ) : (
+                        <Button variant="ghost" size="icon">
+                            <Download className="h-4 w-4" />
+                        </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               );
