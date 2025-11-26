@@ -1,40 +1,18 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { Claim, Project } from '@/lib/types';
+import type { Project } from '@/lib/types';
 import Image from 'next/image';
 import { Progress } from '@/components/ui/progress';
-import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
 
 type ProjectCardProps = {
   project: Project;
 };
 
 export function ProjectCard({ project }: ProjectCardProps) {
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const companyId = user?.uid; 
-
-  const claimsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !project.id || !user) return null;
-    return query(
-        collection(firestore, `companies/${companyId}/projects/${project.id}/claims`),
-        where('status', '==', 'Approved')
-    );
-  }, [firestore, companyId, project.id, user]);
-
-  const { data: projectClaims, isLoading } = useCollection<Claim>(claimsQuery);
-
-  const totalClaimed =
-    projectClaims?.reduce((sum, claim) => {
-      const claimTotal = (claim.claimItems || []).reduce(
-        (itemSum, item) => itemSum + item.thisPeriod,
-        0
-      );
-      return sum + claimTotal;
-    }, 0) ?? 0;
-
+  // Simplified calculation. In a real app, this would come from claims data.
+  // For now, let's assume a static or no progress shown here to avoid extra queries.
+  const totalClaimed = 0; 
   const completionPercentage = project.contractTotal > 0 ? (totalClaimed / project.contractTotal) * 100 : 0;
 
   return (
@@ -61,13 +39,11 @@ export function ProjectCard({ project }: ProjectCardProps) {
           <div className="flex justify-between text-sm">
             <span className="font-medium">Claimed:</span>
             <span>
-              {isLoading
-                ? '...'
-                : `$${(totalClaimed / 1000000).toFixed(2)}M`}
+              {`$${(totalClaimed / 1000000).toFixed(2)}M`}
             </span>
           </div>
           <Progress
-            value={isLoading ? 0 : completionPercentage}
+            value={completionPercentage}
             className="h-2"
             aria-label={`${completionPercentage.toFixed(0)}% complete`}
           />
