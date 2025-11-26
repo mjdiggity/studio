@@ -111,7 +111,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
           .map(v => ({
               id: v.id,
               projectId: v.projectId,
-              description: `VO: ${v.description}`,
+              description: `${v.voNo}: ${v.description}`,
               value: v.value,
           }));
   }, [variations]);
@@ -334,5 +334,3 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
     </Card>
   );
 }
-
-    
