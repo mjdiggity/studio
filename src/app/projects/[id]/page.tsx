@@ -18,7 +18,8 @@ import {
   Clock,
 } from 'lucide-react';
 import { ProgressClaimChart } from '@/components/charts/progress-claim-chart';
-import type { Project, Variation, Rfi, Eot } from '@/lib/types';
+import type { Project, Variation, RequestForInformation as Rfi, ExtensionOfTime as Eot } from '@/lib/types';
+import { use } from 'react';
 
 function StatCard({
   title,
@@ -47,12 +48,12 @@ function StatCard({
 export default function ProjectContractPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id: projectId } = use(params);
   const firestore = useFirestore();
   const { user } = useUser();
   const companyId = 'acme-inc'; // Static companyId
-  const projectId = params.id;
 
   const projectRef = useMemoFirebase(() => {
     if (!firestore || !companyId || !projectId || !user) return null;

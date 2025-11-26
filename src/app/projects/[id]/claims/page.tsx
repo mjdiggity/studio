@@ -22,16 +22,17 @@ import { notFound } from 'next/navigation';
 import { PlusCircle, Settings, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim } from '@/lib/types';
+import { use } from 'react';
 
 export default function ProjectClaimsPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id: projectId } = use(params);
   const firestore = useFirestore();
   const { user } = useUser();
   const companyId = 'acme-inc'; // Static companyId
-  const projectId = params.id;
 
   const claimsQuery = useMemoFirebase(() => {
     if (!firestore || !companyId || !projectId || !user) return null;

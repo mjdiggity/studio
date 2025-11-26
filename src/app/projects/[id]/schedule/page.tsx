@@ -13,16 +13,17 @@ import { useDoc, useCollection, useFirestore, useMemoFirebase, useUser } from '@
 import { doc, collection } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import type { Project, ScheduleItem } from '@/lib/types';
+import { use } from 'react';
 
 export default function ProjectSchedulePage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id: projectId } = use(params);
   const firestore = useFirestore();
   const { user } = useUser();
   const companyId = 'acme-inc'; // Static companyId
-  const projectId = params.id;
 
   const projectRef = useMemoFirebase(() => {
     if (!firestore || !companyId || !projectId || !user) return null;

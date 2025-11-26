@@ -6,23 +6,25 @@ import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import type { Project } from '@/lib/types';
+import { use } from 'react';
 
 export default function ProjectLayout({
   children,
   params,
 }: {
   children: React.ReactNode;
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id: projectId } = use(params);
   const firestore = useFirestore();
   const { user } = useUser();
   // TODO: This assumes one company for now. This should be dynamic.
   const companyId = 'acme-inc';
 
   const projectRef = useMemoFirebase(() => {
-    if (!firestore || !companyId || !params.id || !user) return null;
-    return doc(firestore, 'companies', companyId, 'projects', params.id);
-  }, [firestore, companyId, params.id, user]);
+    if (!firestore || !companyId || !projectId || !user) return null;
+    return doc(firestore, 'companies', companyId, 'projects', projectId);
+  }, [firestore, companyId, projectId, user]);
 
   const { data: project, isLoading } = useDoc<Project>(projectRef);
 
