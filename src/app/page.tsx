@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Project } from '@/lib/types';
+import { AddProjectForm } from '@/components/projects/add-project-form';
 
 export default function DashboardPage() {
   const firestore = useFirestore();
@@ -62,10 +63,12 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Dashboard">
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add New Project
-        </Button>
+        <AddProjectForm>
+            <Button>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Add New Project
+            </Button>
+        </AddProjectForm>
       </PageHeader>
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard
@@ -102,9 +105,11 @@ export default function DashboardPage() {
             <p className="mb-4 mt-2 text-sm text-muted-foreground">
               Get started by adding your first project.
             </p>
-            <Button>
-              <PlusCircle className="mr-2 h-4 w-4" /> Add New Project
-            </Button>
+            <AddProjectForm>
+                <Button>
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add New Project
+                </Button>
+            </AddProjectForm>
           </div>
         )}
       </div>
