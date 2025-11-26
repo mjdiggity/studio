@@ -6,8 +6,8 @@ import { notFound, useParams } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
 
 const mockClaims: Claim[] = [
-    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'sov-1', claimId: 'claim-1', descriptionOfWork: 'Site Mobilization', total: 25000, previous: 0, thisPeriod: 25000, totalCompleted: 25000, percentage: 100, balance: 0 }, { id: 'sov-2', claimId: 'claim-1', descriptionOfWork: 'Excavation & Earthwork', total: 75000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, percentage: 66.67, balance: 25000 } ], retentionHeld: 5000 },
-    { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [], retentionHeld: 7500 },
+    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'sov-1', claimId: 'claim-1', descriptionOfWork: 'Site Mobilization', total: 25000, previous: 0, thisPeriod: 25000, totalCompleted: 25000, percentage: 100, balance: 0 }, { id: 'sov-2', claimId: 'claim-1', descriptionOfWork: 'Excavation & Earthwork', total: 75000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, percentage: 66.67, balance: 25000 } ], retentionPercentage: 5 },
+    { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [], retentionPercentage: 5 },
 ];
 
 const mockProjects: Project[] = [
@@ -44,7 +44,7 @@ export default function ClaimDetailsPage() {
 
     const handleSaveClaim = useCallback((updatedClaim: Claim) => {
         const savedClaimsRaw = localStorage.getItem(`claims_${projectId}`);
-        const allClaims: Claim[] = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
+        let allClaims: Claim[] = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
 
         const claimIndex = allClaims.findIndex((c) => c.id === updatedClaim.id);
         

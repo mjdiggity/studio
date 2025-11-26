@@ -30,7 +30,7 @@ export interface Claim {
   claimDate: string;
   status: 'Draft' | 'Approved';
   claimItems: ClaimItem[];
-  retentionHeld: number;
+  retentionPercentage: number;
 }
 
 export interface SovItem {

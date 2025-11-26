@@ -34,7 +34,8 @@ const ContractSummary = ({ project, variations, claim, totals }: { project: Proj
     const revisedContractValue = project.contractTotal + approvedVariationsTotal;
     const gstValue = revisedContractValue * 0.10;
     const totalContractValue = revisedContractValue + gstValue;
-    const totalLessRetention = totals.totalCompleted - claim.retentionHeld;
+    const retentionHeld = totals.totalCompleted * (claim.retentionPercentage / 100);
+    const totalLessRetention = totals.totalCompleted - retentionHeld;
 
     return (
         <div className="mb-6 grid grid-cols-1 gap-x-8 gap-y-4 rounded-lg border p-4 md:grid-cols-2">
@@ -70,8 +71,8 @@ const ContractSummary = ({ project, variations, claim, totals }: { project: Proj
                     <span>{formatCurrency(totals.totalCompleted)}</span>
                 </div>
                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">7. Retention ({formatCurrency(claim.retentionHeld)})</span>
-                    <span>{formatCurrency(claim.retentionHeld)}</span>
+                    <span className="text-muted-foreground">7. Retention ({claim.retentionPercentage}%)</span>
+                    <span>({formatCurrency(retentionHeld)})</span>
                 </div>
                  <div className="flex justify-between font-semibold">
                     <span>8. Total Less Retention</span>
@@ -131,22 +132,24 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const handlePercentageChange = (sovId: string, percentageStr: string) => {
     let percentage = parseFloat(percentageStr);
     if (isNaN(percentage)) percentage = 0;
-    if (percentage > 100) percentage = 100;
-    if (percentage < 0) percentage = 0;
-
-
+    
     const sovItem = sovItems.find(s => s.id === sovId);
     if (!sovItem) return;
+    
+    const currentItem = getClaimItem(sovId);
+    const alreadyClaimedPercentage = sovItem.value > 0 ? (currentItem.previous / sovItem.value) * 100 : 0;
+    
+    if (percentage < alreadyClaimedPercentage) {
+        percentage = alreadyClaimedPercentage;
+    }
+    if (percentage > 100) {
+        percentage = 100;
+    }
+
 
     setClaimItems(prev => {
         const otherItems = prev.filter(item => item.id !== sovId);
-        const currentItem = getClaimItem(sovId);
 
-        const alreadyClaimedPercentage = (currentItem.previous / sovItem.value) * 100;
-        if (percentage < alreadyClaimedPercentage) {
-            percentage = alreadyClaimedPercentage;
-        }
-        
         const totalCompletedFromPercentage = (sovItem.value * percentage) / 100;
         const thisPeriodValue = Math.max(0, totalCompletedFromPercentage - currentItem.previous);
         const totalCompleted = currentItem.previous + thisPeriodValue;
@@ -247,7 +250,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
                     <div className='relative'>
                       <Input
                         type="number"
-                        value={item.percentage.toFixed(2)}
+                        value={Number.isFinite(item.percentage) ? item.percentage.toFixed(2) : ''}
                         onChange={(e) => handlePercentageChange(item.id, e.target.value)}
                         className="h-8 pr-6 text-right"
                         disabled={!isDraft}

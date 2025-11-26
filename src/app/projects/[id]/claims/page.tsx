@@ -27,8 +27,8 @@ import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
 
 
 const mockClaims: Claim[] = [
-    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, percentage: 100, balance: 0 }], retentionHeld: 5000 },
-    { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [ { id: 'ci-2', claimId: 'claim-2', descriptionOfWork: 'Foundations', total: 100000, previous: 0, thisPeriod: 75000, totalCompleted: 75000, percentage: 75, balance: 25000 }], retentionHeld: 7500 },
+    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, balance: 0 }], retentionPercentage: 5 },
+    { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [ { id: 'ci-2', claimId: 'claim-2', descriptionOfWork: 'Foundations', total: 100000, previous: 0, thisPeriod: 75000, totalCompleted: 75000, percentage: 75, balance: 25000 }], retentionPercentage: 5 },
 ];
 
 

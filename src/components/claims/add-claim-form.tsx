@@ -37,7 +37,7 @@ const claimFormSchema = z.object({
   claimDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
     message: 'Invalid date',
   }),
-  retentionHeld: z.coerce.number().min(0, 'Value must be positive'),
+  retentionPercentage: z.coerce.number().min(0, 'Must be positive').max(100, 'Cannot exceed 100'),
 });
 
 type ClaimFormValues = z.infer<typeof claimFormSchema>;
@@ -60,7 +60,7 @@ export function AddClaimForm({ children, onClaimAdded, projectId, isDisabled }: 
       claimPeriodFrom: '',
       claimPeriodTo: '',
       claimDate: '',
-      retentionHeld: 0,
+      retentionPercentage: 5,
     },
   });
 
@@ -138,12 +138,15 @@ export function AddClaimForm({ children, onClaimAdded, projectId, isDisabled }: 
             />
             <FormField
               control={form.control}
-              name="retentionHeld"
+              name="retentionPercentage"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Retention Held</FormLabel>
+                  <FormLabel>Retention Percentage</FormLabel>
                   <FormControl>
-                    <Input type="number" {...field} />
+                    <div className="relative">
+                       <Input type="number" {...field} className="pr-6"/>
+                       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+                    </div>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
