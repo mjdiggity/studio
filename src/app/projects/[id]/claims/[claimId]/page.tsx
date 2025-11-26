@@ -35,10 +35,15 @@ export default function ClaimDetailsPage() {
         const foundClaim = allClaims.find((c: Claim) => c.id === claimId);
         setClaim(foundClaim || null);
 
-        // Also fetch project and variation data
         const foundProject = mockProjects.find(p => p.id === projectId);
         setProject(foundProject || null);
-        setVariations(mockVariations.filter(v => v.projectId === projectId));
+        
+        // Fetch variations from localStorage to get the latest status
+        const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
+        const allVariations = savedVariationsRaw
+          ? JSON.parse(savedVariationsRaw)
+          : mockVariations.filter(v => v.projectId === projectId);
+        setVariations(allVariations);
 
     }, [claimId, projectId]);
 
