@@ -1,13 +1,21 @@
 'use client';
 
 import { EditClaimForm } from '@/components/claims/edit-claim-form';
-import type { Claim } from '@/lib/types';
+import type { Claim, Project, Variation } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
 
 const mockClaims: Claim[] = [
-    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, percentage: 100, balance: 0 }], retentionHeld: 5000 },
+    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'sov-1', claimId: 'claim-1', descriptionOfWork: 'Site Mobilization', total: 25000, previous: 0, thisPeriod: 25000, totalCompleted: 25000, percentage: 100, balance: 0 }, { id: 'sov-2', claimId: 'claim-1', descriptionOfWork: 'Excavation & Earthwork', total: 75000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, percentage: 66.67, balance: 25000 } ], retentionHeld: 5000 },
     { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [], retentionHeld: 7500 },
+];
+
+const mockProjects: Project[] = [
+  { id: 'project-1', name: 'Downtown Tower', client: 'Acme Corporation', startDate: '2024-01-15', finishDate: '2025-06-30', contractTotal: 50000000, companyId: 'mock-company' },
+];
+
+const mockVariations: Variation[] = [
+    { id: 'v1', projectId: 'project-1', voNo: 'VO1', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
 ];
 
 export default function ClaimDetailsPage() {
@@ -16,6 +24,9 @@ export default function ClaimDetailsPage() {
     const projectId = params.id as string;
 
     const [claim, setClaim] = useState<Claim | undefined | null>(undefined);
+    const [project, setProject] = useState<Project | null>(null);
+    const [variations, setVariations] = useState<Variation[]>([]);
+
 
     useEffect(() => {
         const savedClaimsRaw = localStorage.getItem(`claims_${projectId}`);
@@ -23,21 +34,30 @@ export default function ClaimDetailsPage() {
         
         const foundClaim = allClaims.find((c: Claim) => c.id === claimId);
         setClaim(foundClaim || null);
+
+        // Also fetch project and variation data
+        const foundProject = mockProjects.find(p => p.id === projectId);
+        setProject(foundProject || null);
+        setVariations(mockVariations.filter(v => v.projectId === projectId));
+
     }, [claimId, projectId]);
 
     const handleSaveClaim = useCallback((updatedClaim: Claim) => {
         const savedClaimsRaw = localStorage.getItem(`claims_${projectId}`);
-        const allClaims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
+        const allClaims: Claim[] = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
 
-        const claimIndex = allClaims.findIndex((c: Claim) => c.id === updatedClaim.id);
+        const claimIndex = allClaims.findIndex((c) => c.id === updatedClaim.id);
         
         if (claimIndex !== -1) {
             allClaims[claimIndex] = updatedClaim;
-            localStorage.setItem(`claims_${projectId}`, JSON.stringify(allClaims));
+        } else {
+            allClaims.push(updatedClaim);
         }
+        localStorage.setItem(`claims_${projectId}`, JSON.stringify(allClaims));
+        setClaim(updatedClaim); // Update local state as well
     }, [projectId]);
 
-    if (claim === undefined) {
+    if (claim === undefined || !project) {
         return <div>Loading claim...</div>;
     }
 
@@ -45,5 +65,5 @@ export default function ClaimDetailsPage() {
         notFound();
     }
     
-    return <EditClaimForm claim={claim} onSave={handleSaveClaim} />;
+    return <EditClaimForm claim={claim} onSave={handleSaveClaim} project={project} variations={variations} />;
 }

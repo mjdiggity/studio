@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import type { Claim, SovItem, ClaimItem } from '@/lib/types';
+import type { Claim, SovItem, ClaimItem, Project, Variation } from '@/lib/types';
 import { useSov } from '@/hooks/use-sov';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,10 +9,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { Separator } from '../ui/separator';
 
 interface EditClaimFormProps {
   claim: Claim;
   onSave: (updatedClaim: Claim) => void;
+  project: Project;
+  variations: Variation[];
 }
 
 const formatCurrency = (value: number) =>
@@ -21,7 +24,39 @@ const formatCurrency = (value: number) =>
     currency: 'USD',
   }).format(value);
 
-export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProps) {
+const ContractSummary = ({ project, variations, claim }: { project: Project; variations: Variation[]; claim: Claim; }) => {
+    const approvedVariationsTotal = useMemo(() => {
+        return variations
+            .filter(v => v.status === 'Approved')
+            .reduce((sum, v) => sum + v.value, 0);
+    }, [variations]);
+
+    const revisedContractValue = project.contractTotal + approvedVariationsTotal;
+
+    return (
+        <div className="mb-6 grid grid-cols-2 gap-x-8 gap-y-4 rounded-lg border p-4 md:grid-cols-4">
+            <div>
+                <p className="text-sm text-muted-foreground">Original Contract Value</p>
+                <p className="font-semibold">{formatCurrency(project.contractTotal)}</p>
+            </div>
+            <div>
+                <p className="text-sm text-muted-foreground">Approved Variations</p>
+                <p className="font-semibold">{formatCurrency(approvedVariationsTotal)}</p>
+            </div>
+            <div>
+                <p className="text-sm text-muted-foreground">Revised Contract Value</p>
+                <p className="font-semibold">{formatCurrency(revisedContractValue)}</p>
+            </div>
+            <div>
+                <p className="text-sm text-muted-foreground">Retention Held</p>
+                <p className="font-semibold">{formatCurrency(claim.retentionHeld)}</p>
+            </div>
+        </div>
+    );
+};
+
+
+export function EditClaimForm({ claim: initialClaim, onSave, project, variations }: EditClaimFormProps) {
   const [claim, setClaim] = useState<Claim>(initialClaim);
   const { sovItems } = useSov(claim.projectId);
   const { toast } = useToast();
@@ -30,22 +65,23 @@ export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProp
   const [claimItems, setClaimItems] = useState<ClaimItem[]>(claim.claimItems || []);
 
   const getClaimItem = (sovId: string): ClaimItem => {
-    let item = claimItems.find(ci => ci.id === sovId);
-    if (!item) {
-        const sovItem = sovItems.find(s => s.id === sovId);
-        item = {
-            id: sovId,
-            claimId: claim.id,
-            descriptionOfWork: sovItem?.description || '',
-            total: sovItem?.value || 0,
-            previous: 0, // This would be calculated in a real app
-            thisPeriod: 0,
-            totalCompleted: 0,
-            percentage: 0,
-            balance: sovItem?.value || 0,
-        }
+    const existingClaimItem = claimItems.find(ci => ci.id === sovId);
+    if (existingClaimItem) {
+        return existingClaimItem;
     }
-    return item;
+    
+    const sovItem = sovItems.find(s => s.id === sovId);
+    return {
+        id: sovId,
+        claimId: claim.id,
+        descriptionOfWork: sovItem?.description || '',
+        total: sovItem?.value || 0,
+        previous: 0, // This would be calculated in a real app based on previous approved claims
+        thisPeriod: 0,
+        totalCompleted: 0,
+        percentage: 0,
+        balance: sovItem?.value || 0,
+    };
   }
 
   const handlePercentageChange = (sovId: string, percentageStr: string) => {
@@ -54,28 +90,23 @@ export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProp
     if (!sovItem) return;
 
     setClaimItems(prev => {
-        const existingItemIndex = prev.findIndex(item => item.id === sovId);
-        if (existingItemIndex > -1) {
-            const newItems = [...prev];
-            const currentItem = newItems[existingItemIndex];
-            const thisPeriod = (sovItem.value * percentage) / 100 - currentItem.previous;
-            
-            newItems[existingItemIndex] = { ...currentItem, thisPeriod: Math.max(0, thisPeriod), percentage };
-            return newItems;
-        } else {
-            const thisPeriod = (sovItem.value * percentage) / 100;
-             return [...prev, {
-                id: sovId,
-                claimId: claim.id,
-                descriptionOfWork: sovItem.description,
-                total: sovItem.value,
-                previous: 0, // placeholder
-                thisPeriod,
-                totalCompleted: thisPeriod, // placeholder
-                percentage,
-                balance: sovItem.value - thisPeriod, // placeholder
-            }];
-        }
+        const otherItems = prev.filter(item => item.id !== sovId);
+        const currentItem = getClaimItem(sovId);
+        
+        const totalCompletedFromPercentage = (sovItem.value * percentage) / 100;
+        const thisPeriodValue = Math.max(0, totalCompletedFromPercentage - currentItem.previous);
+        const totalCompleted = currentItem.previous + thisPeriodValue;
+        const balance = sovItem.value - totalCompleted;
+
+        const updatedItem = {
+            ...currentItem,
+            thisPeriod: thisPeriodValue,
+            totalCompleted,
+            percentage,
+            balance,
+        };
+
+        return [...otherItems, updatedItem];
     });
   };
 
@@ -91,6 +122,7 @@ export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProp
 
       return {
         ...sovItem,
+        id: sovItem.id, // ensure SOV item id is used
         previous: previousClaimed,
         thisPeriod: thisPeriodValue,
         totalCompleted: totalCompleted,
@@ -101,7 +133,7 @@ export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProp
   }, [sovItems, claimItems]);
 
   const totals = useMemo(() => {
-    return processedSovItems.reduce((acc, item) => {
+    const summary = processedSovItems.reduce((acc, item) => {
       acc.total += item.value;
       acc.previous += item.previous;
       acc.thisPeriod += item.thisPeriod;
@@ -109,7 +141,12 @@ export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProp
       acc.balance += item.balance;
       return acc;
     }, { total: 0, previous: 0, thisPeriod: 0, totalCompleted: 0, balance: 0 });
-  }, [processedSovItems]);
+
+    const totalClaimThisPeriod = summary.thisPeriod;
+    const totalLessRetention = totalClaimThisPeriod - claim.retentionHeld;
+
+    return { ...summary, totalClaimThisPeriod, totalLessRetention};
+  }, [processedSovItems, claim.retentionHeld]);
 
   const handleSave = (newStatus: 'Draft' | 'Approved') => {
     const updatedClaimItems = processedSovItems.map(item => ({
@@ -140,6 +177,7 @@ export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProp
         <CardTitle>Edit Claim No. {claim.claimNo}</CardTitle>
       </CardHeader>
       <CardContent>
+        <ContractSummary project={project} variations={variations} claim={claim} />
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -167,6 +205,8 @@ export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProp
                         onChange={(e) => handlePercentageChange(item.id, e.target.value)}
                         className="h-8 pr-6 text-right"
                         disabled={!isDraft}
+                        max={100}
+                        min={0}
                       />
                       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
                     </div>
@@ -177,16 +217,30 @@ export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProp
                 </TableRow>
               ))}
             </TableBody>
-            <TableRow className="bg-muted font-bold">
-                <TableCell>Totals</TableCell>
-                <TableCell className="text-right">{formatCurrency(totals.total)}</TableCell>
-                <TableCell className="text-right">{formatCurrency(totals.previous)}</TableCell>
-                <TableCell className="text-right"></TableCell>
+            <TableRow className="bg-muted/50 font-bold">
+                <TableCell colSpan={4}>Totals</TableCell>
                 <TableCell className="text-right">{formatCurrency(totals.thisPeriod)}</TableCell>
                 <TableCell className="text-right">{formatCurrency(totals.totalCompleted)}</TableCell>
                 <TableCell className="text-right">{formatCurrency(totals.balance)}</TableCell>
             </TableRow>
           </Table>
+        </div>
+        <div className="mt-6 flex justify-end">
+            <div className="w-full max-w-sm space-y-2">
+                <div className="flex justify-between">
+                    <span className="text-muted-foreground">Total Claim this Period</span>
+                    <span className="font-medium">{formatCurrency(totals.totalClaimThisPeriod)}</span>
+                </div>
+                 <div className="flex justify-between">
+                    <span className="text-muted-foreground">Less Retention Held</span>
+                    <span className="font-medium">({formatCurrency(claim.retentionHeld)})</span>
+                </div>
+                <Separator />
+                 <div className="flex justify-between text-lg font-bold">
+                    <span>Total This Claim</span>
+                    <span>{formatCurrency(totals.totalLessRetention)}</span>
+                </div>
+            </div>
         </div>
       </CardContent>
       <CardFooter className="flex justify-end gap-2">
