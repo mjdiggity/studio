@@ -21,7 +21,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { PlusCircle, Settings, Download, Edit } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Claim, ClaimItem } from '@/lib/types';
+import type { Claim, ClaimItem, Project, Variation } from '@/lib/types';
 import { useEffect, useState, useMemo } from 'react';
 import { AddClaimForm } from '@/components/claims/add-claim-form';
 import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
@@ -37,11 +37,20 @@ export default function ProjectClaimsPage() {
   const params = useParams();
   const projectId = params.id as string;
   const [projectClaims, setProjectClaims] = useState<Claim[]>([]);
+  const [project, setProject] = useState<Project | null>(null);
+  const [variations, setVariations] = useState<Variation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Simulating fetching claims for a specific project
-    // In a real app, this might be a single state managed higher up
+    const savedProjectsRaw = localStorage.getItem('projects');
+    const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
+    const foundProject = allProjects.find((p: Project) => p.id === projectId);
+    setProject(foundProject || null);
+    
+    const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
+    const allVariations = savedVariationsRaw ? JSON.parse(savedVariationsRaw) : [];
+    setVariations(allVariations);
+
     const savedClaims = localStorage.getItem(`claims_${projectId}`);
     if (savedClaims) {
         setProjectClaims(JSON.parse(savedClaims));
@@ -77,7 +86,19 @@ export default function ProjectClaimsPage() {
   }, [projectClaims]);
 
 
-  if (isLoading) {
+  const approvedVariationsTotal = useMemo(() => {
+    return variations
+      .filter(v => v.status === 'Approved')
+      .reduce((sum, v) => sum + v.value, 0);
+  }, [variations]);
+
+  const revisedContractTotal = useMemo(() => {
+    if (!project) return 0;
+    return project.contractTotal + approvedVariationsTotal;
+  }, [project, approvedVariationsTotal]);
+
+
+  if (isLoading || !project) {
     return <div>Loading claims...</div>;
   }
 
@@ -90,13 +111,18 @@ export default function ProjectClaimsPage() {
     }).format(value);
   };
   
-  const totalOfAllClaims = projectClaims.reduce((acc, claim) => {
+  const sortedClaims = useMemo(() => [...projectClaims].sort((a, b) => a.claimNo - b.claimNo), [projectClaims]);
+  
+  const totalOfAllClaims = sortedClaims.reduce((acc, claim) => {
+    if (claim.status !== 'Approved') return acc;
     const totalClaimedInThisClaim = (claim.claimItems || []).reduce(
         (sum, item) => sum + item.thisPeriod,
         0
     );
     return acc + totalClaimedInThisClaim;
   }, 0);
+  
+  let cumulativeClaimed = 0;
 
   return (
     <Card>
@@ -126,16 +152,23 @@ export default function ProjectClaimsPage() {
               <TableHead>Claim Period</TableHead>
               <TableHead>Claim Date</TableHead>
               <TableHead className="text-right">Total Claimed</TableHead>
+              <TableHead className="text-right">Balance to Claim</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {projectClaims.map((claim) => {
+            {sortedClaims.map((claim) => {
               const totalClaimed = (claim.claimItems || []).reduce(
                 (sum, item) => sum + item.thisPeriod,
                 0
               );
+              
+              if (claim.status === 'Approved') {
+                  cumulativeClaimed += totalClaimed;
+              }
+              const balanceToClaim = revisedContractTotal - cumulativeClaimed;
+              
               return (
                 <TableRow key={claim.id}>
                   <TableCell className="font-medium">{claim.claimNo}</TableCell>
@@ -149,6 +182,9 @@ export default function ProjectClaimsPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     {formatCurrency(totalClaimed)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {formatCurrency(balanceToClaim)}
                   </TableCell>
                   <TableCell>
                     <Badge
@@ -175,8 +211,9 @@ export default function ProjectClaimsPage() {
           </TableBody>
           <TableFooter>
             <TableRow>
-                <TableCell colSpan={3} className="font-bold">Total</TableCell>
+                <TableCell colSpan={3} className="font-bold">Total Claimed</TableCell>
                 <TableCell className="text-right font-bold">{formatCurrency(totalOfAllClaims)}</TableCell>
+                <TableCell className="text-right font-bold">{formatCurrency(revisedContractTotal - totalOfAllClaims)}</TableCell>
                 <TableCell colSpan={2}></TableCell>
             </TableRow>
           </TableFooter>
