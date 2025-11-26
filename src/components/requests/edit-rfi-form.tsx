@@ -57,7 +57,11 @@ export function EditRfiForm({ rfi, onRfiUpdated }: EditRfiFormProps) {
   });
 
   useEffect(() => {
-    form.reset(rfi);
+    form.reset({
+      ...rfi,
+      answer: rfi.answer || '',
+      dateAnswered: rfi.dateAnswered || '',
+    });
   }, [rfi, form]);
 
   const onSubmit = (values: RfiFormValues) => {
@@ -135,7 +139,7 @@ export function EditRfiForm({ rfi, onRfiUpdated }: EditRfiFormProps) {
                 </FormItem>
               )}
             />
-             {form.getValues('answer') && (
+             {form.watch('answer') && (
                 <FormField
                 control={form.control}
                 name="dateAnswered"
