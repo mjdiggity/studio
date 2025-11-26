@@ -10,26 +10,8 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import type { Project, Claim, ClaimItem } from '@/lib/types';
+import type { Project, Claim } from '@/lib/types';
 import { useEffect, useState } from 'react';
-
-// Mock data to replace Firebase
-const mockProjects: Project[] = [
-  {
-    id: 'project-1',
-    name: 'Downtown Tower',
-    client: 'Acme Corporation',
-    startDate: '2024-01-15',
-    finishDate: '2025-06-30',
-    contractTotal: 50000000,
-    companyId: 'mock-company',
-  },
-];
-
-const mockClaims: Claim[] = [
-    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, balance: 0 }], retentionHeld: 5000 },
-];
-
 
 export function ProgressClaimChart({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<Project | null>(null);
@@ -37,8 +19,17 @@ export function ProgressClaimChart({ projectId }: { projectId: string }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    setProject(mockProjects.find(p => p.id === projectId) || null);
-    setProjectClaims(mockClaims.filter(c => c.projectId === projectId && c.status === 'Approved'));
+    // Fetch project
+    const savedProjectsRaw = localStorage.getItem('projects');
+    const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
+    const foundProject = allProjects.find((p: Project) => p.id === projectId);
+    setProject(foundProject || null);
+    
+    // Fetch claims
+    const savedClaimsRaw = localStorage.getItem(`claims_${projectId}`);
+    const allClaims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
+    setProjectClaims(allClaims.filter((c: Claim) => c.status === 'Approved'));
+
     setIsLoading(false);
   }, [projectId]);
 
@@ -106,13 +97,13 @@ export function ProgressClaimChart({ projectId }: { projectId: string }) {
           <Bar
             dataKey="claimed"
             stackId="a"
-            fill="var(--color-chart-1)"
+            fill="hsl(var(--chart-1))"
             name="Total Claimed"
           />
           <Bar
             dataKey="balance"
             stackId="a"
-            fill="var(--color-chart-5)"
+            fill="hsl(var(--chart-5))"
             name="Balance"
           />
         </BarChart>

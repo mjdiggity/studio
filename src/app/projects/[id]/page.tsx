@@ -105,7 +105,7 @@ export default function ProjectContractPage() {
           <CardTitle>Contract Summary</CardTitle>
         </CardHeader>
         <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2">
+            <div className="space-y-2">
                 <StatListItem
                 label="Client"
                 value={project.client}
@@ -117,11 +117,13 @@ export default function ProjectContractPage() {
                 icon={<Calendar className="h-5 w-5" />}
                 />
                  <StatListItem
-                label="Finish Date"
+                label="Completion Date"
                 value={new Date(project.finishDate).toLocaleDateString()}
                 icon={<Calendar className="h-5 w-5" />}
                 />
-                <Separator className="my-2 md:hidden" />
+                
+                <Separator className="my-2" />
+
                  <StatListItem
                 label="Contract Total"
                 value={formatCurrency(project.contractTotal)}
@@ -137,7 +139,10 @@ export default function ProjectContractPage() {
                 value={formatCurrency(project.contractTotal + variationsTotal)}
                 icon={<DollarSign className="h-5 w-5" />}
                 />
+                
                  <Separator className="my-2" />
+                 
+                 <div className='px-3 pt-2 font-semibold'>Action Items</div>
                  <StatListItem
                 label="Open RFIs"
                 value={openRfis.toString()}
