@@ -4,18 +4,16 @@ import { ProjectHeader } from '@/components/projects/project-header';
 import { ProjectNav } from '@/components/projects/project-nav';
 import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 import type { Project } from '@/lib/types';
-import { use } from 'react';
 
 export default function ProjectLayout({
   children,
-  params,
 }: {
   children: React.ReactNode;
-  params: Promise<{ id: string }>;
 }) {
-  const { id: projectId } = use(params);
+  const params = useParams();
+  const projectId = params.id as string;
   const firestore = useFirestore();
   const { user } = useUser();
   // The user's company ID is their UID

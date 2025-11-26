@@ -18,18 +18,14 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 import { PlusCircle, Settings, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim } from '@/lib/types';
-import { use } from 'react';
 
-export default function ProjectClaimsPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id: projectId } = use(params);
+export default function ProjectClaimsPage() {
+  const params = useParams();
+  const projectId = params.id as string;
   const firestore = useFirestore();
   const { user } = useUser();
   const companyId = user?.uid; 

@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/card';
 import { useDoc, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 import {
   FileText,
   Calendar,
@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { ProgressClaimChart } from '@/components/charts/progress-claim-chart';
 import type { Project, Variation, RequestForInformation as Rfi, ExtensionOfTime as Eot } from '@/lib/types';
-import { use } from 'react';
 
 function StatCard({
   title,
@@ -45,12 +44,9 @@ function StatCard({
   );
 }
 
-export default function ProjectContractPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id: projectId } = use(params);
+export default function ProjectContractPage() {
+  const params = useParams();
+  const projectId = params.id as string;
   const firestore = useFirestore();
   const { user } = useUser();
   const companyId = user?.uid;

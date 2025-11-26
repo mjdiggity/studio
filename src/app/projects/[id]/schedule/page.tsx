@@ -11,16 +11,12 @@ import { GanttChart } from '@/components/charts/gantt-chart';
 import { Upload } from 'lucide-react';
 import { useDoc, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 import type { Project, ScheduleItem } from '@/lib/types';
-import { use } from 'react';
 
-export default function ProjectSchedulePage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id: projectId } = use(params);
+export default function ProjectSchedulePage() {
+  const params = useParams();
+  const projectId = params.id as string;
   const firestore = useFirestore();
   const { user } = useUser();
   const companyId = user?.uid;

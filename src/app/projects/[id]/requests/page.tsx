@@ -21,7 +21,7 @@ import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebas
 import { collection } from 'firebase/firestore';
 import { Mail, PlusCircle } from 'lucide-react';
 import type { RequestForInformation, ExtensionOfTime } from '@/lib/types';
-import { use } from 'react';
+import { useParams } from 'next/navigation';
 
 function RfiTab({ projectId }: { projectId: string }) {
   const firestore = useFirestore();
@@ -159,12 +159,9 @@ function EotTab({ projectId }: { projectId: string }) {
   );
 }
 
-export default function ProjectRequestsPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id: projectId } = use(params);
+export default function ProjectRequestsPage() {
+  const params = useParams();
+  const projectId = params.id as string;
   return (
     <Tabs defaultValue="rfi">
       <TabsList>
