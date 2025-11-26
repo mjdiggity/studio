@@ -6,10 +6,9 @@ import { ProjectCard } from '@/components/dashboard/project-card';
 import { PageHeader } from '@/components/layout/page-header';
 import { DollarSign, HardHat, PlusCircle, Building } from 'lucide-react';
 import Link from 'next/link';
-import { useCollection, useFirestore, useUser } from '@/firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Project, Claim, ClaimItem } from '@/lib/types';
-import { useMemo } from 'react';
 
 export default function DashboardPage() {
   const firestore = useFirestore();
@@ -18,7 +17,7 @@ export default function DashboardPage() {
   // TODO: This assumes one company for now. This should be dynamic.
   const companyId = 'acme-inc';
 
-  const projectsQuery = useMemo(() => {
+  const projectsQuery = useMemoFirebase(() => {
     if (!firestore || !companyId) return null;
     return collection(firestore, 'companies', companyId, 'projects');
   }, [firestore, companyId]);
@@ -28,7 +27,7 @@ export default function DashboardPage() {
     isLoading: isLoadingProjects,
   } = useCollection<Project>(projectsQuery);
 
-  const claimsQuery = useMemo(() => {
+  const claimsQuery = useMemoFirebase(() => {
     if (!firestore || !companyId) return null;
     // This is a collection group query to get all claims across all projects for a company
     // This is not ideal for performance, but good for a quick dashboard.

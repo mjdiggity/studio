@@ -2,11 +2,10 @@
 
 import { ProjectHeader } from '@/components/projects/project-header';
 import { ProjectNav } from '@/components/projects/project-nav';
-import { useDoc, useFirestore } from '@/firebase';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import type { Project } from '@/lib/types';
-import { useMemo } from 'react';
 
 export default function ProjectLayout({
   children,
@@ -19,7 +18,7 @@ export default function ProjectLayout({
   // TODO: This assumes one company for now. This should be dynamic.
   const companyId = 'acme-inc';
 
-  const projectRef = useMemo(() => {
+  const projectRef = useMemoFirebase(() => {
     if (!firestore || !companyId || !params.id) return null;
     return doc(firestore, 'companies', companyId, 'projects', params.id);
   }, [firestore, companyId, params.id]);

@@ -6,7 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { useDoc, useCollection, useFirestore } from '@/firebase';
+import { useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import {
@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { ProgressClaimChart } from '@/components/charts/progress-claim-chart';
 import type { Project, Variation, Rfi, Eot } from '@/lib/types';
-import { useMemo } from 'react';
 
 function StatCard({
   title,
@@ -54,10 +53,22 @@ export default function ProjectContractPage({
   const companyId = 'acme-inc'; // Static companyId
   const projectId = params.id;
 
-  const projectRef = useMemo(() => doc(firestore, 'companies', companyId, 'projects', projectId), [firestore, companyId, projectId]);
-  const variationsQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'variations'), [firestore, companyId, projectId]);
-  const rfisQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'requestsForInformation'), [firestore, companyId, projectId]);
-  const eotsQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'extensionsOfTime'), [firestore, companyId, projectId]);
+  const projectRef = useMemoFirebase(() => {
+    if (!firestore || !companyId || !projectId) return null;
+    return doc(firestore, 'companies', companyId, 'projects', projectId)
+  }, [firestore, companyId, projectId]);
+  const variationsQuery = useMemoFirebase(() => {
+    if (!firestore || !companyId || !projectId) return null;
+    return collection(firestore, 'companies', companyId, 'projects', projectId, 'variations')
+  }, [firestore, companyId, projectId]);
+  const rfisQuery = useMemoFirebase(() => {
+    if (!firestore || !companyId || !projectId) return null;
+    return collection(firestore, 'companies', companyId, 'projects', projectId, 'requestsForInformation')
+  }, [firestore, companyId, projectId]);
+  const eotsQuery = useMemoFirebase(() => {
+    if (!firestore || !companyId || !projectId) return null;
+    return collection(firestore, 'companies', companyId, 'projects', projectId, 'extensionsOfTime')
+  }, [firestore, companyId, projectId]);
 
   const { data: project, isLoading: projectLoading } = useDoc<Project>(projectRef);
   const { data: variations, isLoading: variationsLoading } = useCollection<Variation>(variationsQuery);

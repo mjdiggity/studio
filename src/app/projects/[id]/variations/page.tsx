@@ -16,13 +16,12 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useCollection, useFirestore } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import { PlusCircle, Edit, Paperclip } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Variation } from '@/lib/types';
-import { useMemo } from 'react';
 
 export default function ProjectVariationsPage({
   params,
@@ -33,7 +32,10 @@ export default function ProjectVariationsPage({
   const companyId = 'acme-inc'; // Static companyId
   const projectId = params.id;
 
-  const variationsQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'variations'), [firestore, companyId, projectId]);
+  const variationsQuery = useMemoFirebase(() => {
+    if (!firestore || !companyId || !projectId) return null;
+    return collection(firestore, 'companies', companyId, 'projects', projectId, 'variations')
+  }, [firestore, companyId, projectId]);
   const { data: projectVariations, isLoading } = useCollection<Variation>(variationsQuery);
 
   if (isLoading) {

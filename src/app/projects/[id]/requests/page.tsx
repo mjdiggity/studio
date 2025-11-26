@@ -17,17 +17,19 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useCollection, useFirestore } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Mail, PlusCircle } from 'lucide-react';
 import type { RequestForInformation, ExtensionOfTime } from '@/lib/types';
-import { useMemo } from 'react';
 
 function RfiTab({ projectId }: { projectId: string }) {
   const firestore = useFirestore();
   const companyId = 'acme-inc'; // Static companyId
 
-  const rfiQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'requestsForInformation'), [firestore, companyId, projectId]);
+  const rfiQuery = useMemoFirebase(() => {
+    if (!firestore || !companyId || !projectId) return null;
+    return collection(firestore, 'companies', companyId, 'projects', projectId, 'requestsForInformation')
+  }, [firestore, companyId, projectId]);
   const { data: projectRfis, isLoading } = useCollection<RequestForInformation>(rfiQuery);
 
   const outlookMailTo = (rfi: RequestForInformation) => {
@@ -93,7 +95,10 @@ function EotTab({ projectId }: { projectId: string }) {
     const firestore = useFirestore();
     const companyId = 'acme-inc'; // Static companyId
 
-    const eotQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'extensionsOfTime'), [firestore, companyId, projectId]);
+    const eotQuery = useMemoFirebase(() => {
+      if (!firestore || !companyId || !projectId) return null;
+      return collection(firestore, 'companies', companyId, 'projects', projectId, 'extensionsOfTime')
+    }, [firestore, companyId, projectId]);
     const { data: projectEots, isLoading } = useCollection<ExtensionOfTime>(eotQuery);
 
 

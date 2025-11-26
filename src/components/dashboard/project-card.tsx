@@ -4,9 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Claim, ClaimItem, Project } from '@/lib/types';
 import Image from 'next/image';
 import { Progress } from '@/components/ui/progress';
-import { useCollection, useFirestore } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { useMemo } from 'react';
 
 type ProjectCardProps = {
   project: Project;
@@ -16,7 +15,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
   const firestore = useFirestore();
   const companyId = 'acme-inc'; // Static companyId
 
-  const claimsQuery = useMemo(() => {
+  const claimsQuery = useMemoFirebase(() => {
     if (!firestore || !companyId || !project.id) return null;
     return collection(firestore, `companies/${companyId}/projects/${project.id}/claims`);
   }, [firestore, companyId, project.id]);

@@ -16,13 +16,12 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useCollection, useFirestore } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import { PlusCircle, Settings, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim } from '@/lib/types';
-import { useMemo } from 'react';
 
 export default function ProjectClaimsPage({
   params,
@@ -33,7 +32,11 @@ export default function ProjectClaimsPage({
   const companyId = 'acme-inc'; // Static companyId
   const projectId = params.id;
 
-  const claimsQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'claims'), [firestore, companyId, projectId]);
+  const claimsQuery = useMemoFirebase(() => {
+    if (!firestore || !companyId || !projectId) return null;
+    return collection(firestore, 'companies', companyId, 'projects', projectId, 'claims')
+  }, [firestore, companyId, projectId]);
+
   const { data: projectClaims, isLoading } = useCollection<Claim>(claimsQuery);
 
   if (isLoading) {
