@@ -33,6 +33,13 @@ export interface Claim {
   retentionHeld: number;
 }
 
+export interface SovItem {
+  id: string;
+  projectId: string;
+  description: string;
+  value: number;
+}
+
 export interface ClaimItem {
   id: string;
   claimId: string;

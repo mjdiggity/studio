@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import type { Claim } from '@/lib/types';
 import { useEffect, useState } from 'react';
 import { AddClaimForm } from '@/components/claims/add-claim-form';
+import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
 
 
 const mockClaims: Claim[] = [
@@ -74,10 +75,12 @@ export default function ProjectClaimsPage() {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Progress Claims</CardTitle>
         <div className="flex gap-2">
-          <Button variant="outline">
-            <Settings className="mr-2 h-4 w-4" />
-            SOV Settings
-          </Button>
+          <SovSettingsDialog projectId={projectId}>
+             <Button variant="outline">
+                <Settings className="mr-2 h-4 w-4" />
+                SOV Settings
+              </Button>
+          </SovSettingsDialog>
           <AddClaimForm onClaimAdded={handleAddClaim}>
             <Button>
               <PlusCircle className="mr-2 h-4 w-4" />
