@@ -21,6 +21,7 @@ import { PlusCircle, Settings, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim } from '@/lib/types';
 import { useEffect, useState } from 'react';
+import { AddClaimForm } from '@/components/claims/add-claim-form';
 
 
 const mockClaims: Claim[] = [
@@ -36,26 +37,29 @@ export default function ProjectClaimsPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    setProjectClaims(mockClaims.filter(c => c.projectId === projectId));
+    // Simulating fetching claims for a specific project
+    const filteredClaims = mockClaims.filter(c => c.projectId === projectId);
+    setProjectClaims(filteredClaims);
     setIsLoading(false);
   }, [projectId]);
+
+  const handleAddClaim = (newClaimData: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems' >) => {
+    const newClaim: Claim = {
+      ...newClaimData,
+      id: `claim-${Date.now()}`,
+      projectId: projectId,
+      claimNo: (projectClaims.length > 0 ? Math.max(...projectClaims.map(c => c.claimNo)) : 0) + 1,
+      status: 'Draft',
+      claimItems: [],
+    };
+    setProjectClaims(prevClaims => [...prevClaims, newClaim]);
+  };
+
 
   if (isLoading) {
     return <div>Loading claims...</div>;
   }
 
-  if (!projectClaims || projectClaims.length === 0) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Progress Claims</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p>No claims found for this project.</p>
-        </CardContent>
-      </Card>
-    )
-  }
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -74,13 +78,16 @@ export default function ProjectClaimsPage() {
             <Settings className="mr-2 h-4 w-4" />
             SOV Settings
           </Button>
-          <Button>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            New Claim
-          </Button>
+          <AddClaimForm onClaimAdded={handleAddClaim}>
+            <Button>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              New Claim
+            </Button>
+          </AddClaimForm>
         </div>
       </CardHeader>
       <CardContent>
+       {projectClaims && projectClaims.length > 0 ? (
         <Table>
           <TableHeader>
             <TableRow>
@@ -132,6 +139,19 @@ export default function ProjectClaimsPage() {
             })}
           </TableBody>
         </Table>
+        ) : (
+          <div className="flex flex-col items-center justify-center rounded-md border border-dashed p-12 text-center">
+             <h3 className="mt-4 text-lg font-semibold">No Claims Found</h3>
+            <p className="mb-4 mt-2 text-sm text-muted-foreground">
+              Get started by creating your first progress claim.
+            </p>
+            <AddClaimForm onClaimAdded={handleAddClaim}>
+              <Button>
+                <PlusCircle className="mr-2 h-4 w-4" /> New Claim
+              </Button>
+            </AddClaimForm>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
