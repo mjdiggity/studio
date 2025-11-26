@@ -3,6 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Building2 } from 'lucide-react';
 
 export default function SettingsPage() {
   return (
@@ -20,6 +22,18 @@ export default function SettingsPage() {
                 id="company-name"
                 defaultValue="EDIFICE Construction"
               />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="logo">Company Logo</Label>
+              <div className='flex items-center gap-4'>
+                <Avatar className='h-16 w-16 rounded-md'>
+                    <AvatarImage src='https://picsum.photos/seed/logo/200/200' alt='Company Logo' className='rounded-md' />
+                    <AvatarFallback className='rounded-md'>
+                        <Building2 className='h-8 w-8' />
+                    </AvatarFallback>
+                </Avatar>
+                 <Input id="logo" type="file" className='max-w-sm' />
+              </div>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="company-address">Address</Label>
