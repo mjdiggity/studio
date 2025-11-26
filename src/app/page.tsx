@@ -8,7 +8,7 @@ import { DollarSign, HardHat, PlusCircle, Building } from 'lucide-react';
 import Link from 'next/link';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { Project, Claim, ClaimItem } from '@/lib/types';
+import type { Project } from '@/lib/types';
 
 export default function DashboardPage() {
   const firestore = useFirestore();
@@ -16,7 +16,7 @@ export default function DashboardPage() {
 
   // Use the user's UID as the companyId.
   // After signup, a company is created with the user's UID as the ID.
-  const companyId = user?.uid; 
+  const companyId = user?.uid;
 
   const projectsQuery = useMemoFirebase(() => {
     if (!firestore || !companyId || !user) return null;
@@ -28,35 +28,13 @@ export default function DashboardPage() {
     isLoading: isLoadingProjects,
   } = useCollection<Project>(projectsQuery);
 
-  const claimsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !user) return null;
-    // This is a collection group query to get all claims across all projects for a company
-    // This is not ideal for performance, but good for a quick dashboard.
-    // The collectionGroup query requires an index.
-    return collection(firestore, `companies/${companyId}/projects/p1/claims`);
-  }, [firestore, companyId, user]);
-
-  const {
-    data: claims,
-    isLoading: isLoadingClaims,
-  } = useCollection<Claim>(claimsQuery);
-
   const totalProjects = projects?.length ?? 0;
   const totalValue =
     projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
+  
+  // Total claimed is removed for now to avoid permission issues with new users
 
-  const totalClaimed =
-    claims?.reduce((sum, claim) => {
-      const claimItems = (claim as any).items as ClaimItem[] | undefined;
-      if (!claimItems) return sum;
-      const claimTotal = claimItems.reduce(
-        (itemSum, item) => itemSum + item.thisPeriod,
-        0
-      );
-      return sum + claimTotal;
-    }, 0) ?? 0;
-
-  if (isLoadingProjects || isLoadingClaims || isUserLoading) {
+  if (isLoadingProjects || isUserLoading) {
     return <div>Loading...</div>;
   }
   
@@ -101,20 +79,33 @@ export default function DashboardPage() {
         />
         <StatCard
           title="Claimed To Date"
-          value={`$${(totalClaimed / 1000000).toFixed(2)}M`}
+          value={`$0.00M`}
           icon={<DollarSign className="h-6 w-6 text-muted-foreground" />}
         />
       </div>
 
       <div className="flex flex-col gap-4">
         <h2 className="text-2xl font-bold tracking-tight">Active Projects</h2>
-        <div className="grid gap-6 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-          {projects && projects.map((project) => (
-            <Link href={`/projects/${project.id}`} key={project.id}>
-              <ProjectCard project={project} />
-            </Link>
-          ))}
-        </div>
+        {projects && projects.length > 0 ? (
+          <div className="grid gap-6 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
+            {projects.map((project) => (
+              <Link href={`/projects/${project.id}`} key={project.id}>
+                <ProjectCard project={project} />
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center rounded-md border border-dashed p-12 text-center">
+            <HardHat className="mx-auto h-12 w-12 text-muted-foreground" />
+            <h3 className="mt-4 text-lg font-semibold">No Projects Found</h3>
+            <p className="mb-4 mt-2 text-sm text-muted-foreground">
+              Get started by adding your first project.
+            </p>
+            <Button>
+              <PlusCircle className="mr-2 h-4 w-4" /> Add New Project
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

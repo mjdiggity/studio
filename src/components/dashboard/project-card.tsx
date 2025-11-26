@@ -1,11 +1,11 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { Claim, ClaimItem, Project } from '@/lib/types';
+import type { Claim, Project } from '@/lib/types';
 import Image from 'next/image';
 import { Progress } from '@/components/ui/progress';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 
 type ProjectCardProps = {
   project: Project;
@@ -18,23 +18,24 @@ export function ProjectCard({ project }: ProjectCardProps) {
 
   const claimsQuery = useMemoFirebase(() => {
     if (!firestore || !companyId || !project.id || !user) return null;
-    return collection(firestore, `companies/${companyId}/projects/${project.id}/claims`);
+    return query(
+        collection(firestore, `companies/${companyId}/projects/${project.id}/claims`),
+        where('status', '==', 'Approved')
+    );
   }, [firestore, companyId, project.id, user]);
 
   const { data: projectClaims, isLoading } = useCollection<Claim>(claimsQuery);
 
   const totalClaimed =
     projectClaims?.reduce((sum, claim) => {
-      const claimItems = (claim as any).claimItems as ClaimItem[] | undefined;
-      if (!claimItems) return sum;
-      const claimTotal = claimItems.reduce(
+      const claimTotal = (claim.claimItems || []).reduce(
         (itemSum, item) => itemSum + item.thisPeriod,
         0
       );
       return sum + claimTotal;
     }, 0) ?? 0;
 
-  const completionPercentage = (totalClaimed / project.contractTotal) * 100;
+  const completionPercentage = project.contractTotal > 0 ? (totalClaimed / project.contractTotal) * 100 : 0;
 
   return (
     <Card className="overflow-hidden transition-all hover:shadow-md">
