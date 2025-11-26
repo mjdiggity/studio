@@ -96,15 +96,6 @@ export default function ProjectClaimsPage() {
     if (!project) return 0;
     return project.contractTotal + approvedVariationsTotal;
   }, [project, approvedVariationsTotal]);
-
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-    }).format(value);
-  };
   
   const sortedClaims = useMemo(() => [...projectClaims].sort((a, b) => a.claimNo - b.claimNo), [projectClaims]);
   
@@ -116,10 +107,20 @@ export default function ProjectClaimsPage() {
     );
     return acc + totalClaimedInThisClaim;
   }, 0);
-  
+
   if (isLoading || !project) {
     return <div>Loading claims...</div>;
   }
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+    }).format(value);
+  };
+  
+  const formatClaimNo = (num: number) => `PC-${String(num).padStart(2, '0')}`;
 
   let cumulativeClaimed = 0;
 
@@ -170,7 +171,7 @@ export default function ProjectClaimsPage() {
               
               return (
                 <TableRow key={claim.id}>
-                  <TableCell className="font-medium">{claim.claimNo}</TableCell>
+                  <TableCell className="font-medium">{formatClaimNo(claim.claimNo)}</TableCell>
                   <TableCell>{`${new Date(
                     claim.claimPeriodFrom
                   ).toLocaleDateString()} - ${new Date(

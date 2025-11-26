@@ -23,6 +23,8 @@ const formatCurrency = (value: number) =>
     style: 'currency',
     currency: 'USD',
   }).format(value);
+  
+const formatClaimNo = (num: number) => `PC-${String(num).padStart(2, '0')}`;
 
 const ContractSummary = ({ project, variations, claim, totals }: { project: Project; variations: Variation[]; claim: Claim, totals: any }) => {
     const approvedVariationsTotal = useMemo(() => {
@@ -276,7 +278,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Edit Claim No. {claim.claimNo}</CardTitle>
+        <CardTitle>Edit Claim {formatClaimNo(claim.claimNo)}</CardTitle>
       </CardHeader>
       <CardContent>
         <ContractSummary project={project} variations={variations} claim={claim} totals={totals} />

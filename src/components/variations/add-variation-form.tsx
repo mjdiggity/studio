@@ -29,7 +29,7 @@ import {
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import type { Variation } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
@@ -64,10 +64,9 @@ export function AddVariationForm({ onVariationAdded, nextVoNo }: AddVariationFor
     },
   });
 
-  // Keep voNo in sync if the dialog is opened after new variations have been added.
-  useState(() => {
-    form.reset({ voNo: nextVoNo });
-  });
+  useEffect(() => {
+    form.setValue('voNo', nextVoNo);
+  }, [nextVoNo, form]);
 
 
   const onSubmit = (values: VariationFormValues) => {
@@ -78,8 +77,10 @@ export function AddVariationForm({ onVariationAdded, nextVoNo }: AddVariationFor
       description: `${values.voNo} has been successfully created.`,
     });
 
+    const nextNum = parseInt(nextVoNo.replace('VO-', ''), 10) + 1;
+
     form.reset({
-      voNo: `VO${parseInt(nextVoNo.replace('VO', '')) + 1}`,
+      voNo: `VO-${String(nextNum).padStart(2, '0')}`,
       description: '',
       value: 0,
       eotDays: 0,

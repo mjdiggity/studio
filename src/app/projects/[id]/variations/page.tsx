@@ -25,9 +25,9 @@ import { AddVariationForm } from '@/components/variations/add-variation-form';
 import { EditVariationForm } from '@/components/variations/edit-variation-form';
 
 const mockVariations: Variation[] = [
-    { id: 'v1', projectId: 'project-1', voNo: 'VO1', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
-    { id: 'v2', projectId: 'project-1', voNo: 'VO2', description: 'Upgrade finishes', value: 150000, eotDays: 0, status: 'Proposed' },
-    { id: 'v3', projectId: 'project-2', voNo: 'VO1', description: 'Landscaping changes', value: 80000, eotDays: 0, status: 'Rejected' },
+    { id: 'v1', projectId: 'project-1', voNo: 'VO-01', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
+    { id: 'v2', projectId: 'project-1', voNo: 'VO-02', description: 'Upgrade finishes', value: 150000, eotDays: 0, status: 'Proposed' },
+    { id: 'v3', projectId: 'project-2', voNo: 'VO-01', description: 'Landscaping changes', value: 80000, eotDays: 0, status: 'Rejected' },
 ];
 
 
@@ -73,10 +73,10 @@ export default function ProjectVariationsPage() {
 
   const nextVoNo = useMemo(() => {
     const lastVoNum = projectVariations
-      .map(v => parseInt(v.voNo.replace('VO', ''), 10))
+      .map(v => parseInt(v.voNo.replace('VO-', ''), 10))
       .filter(n => !isNaN(n))
       .reduce((max, num) => Math.max(max, num), 0);
-    return `VO${lastVoNum + 1}`;
+    return `VO-${String(lastVoNum + 1).padStart(2, '0')}`;
   }, [projectVariations]);
 
 
