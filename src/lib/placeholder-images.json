@@ -1,3 +1,28 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "project-1",
+      "description": "A modern building under construction",
+      "imageUrl": "https://images.unsplash.com/photo-1508450859948-4e04fabaa4ea?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxjb25zdHJ1Y3Rpb24lMjBidWlsZGluZ3xlbnwwfHx8fDE3NjQxMjU3NzN8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "construction building"
+    },
+    {
+      "id": "project-2",
+      "description": "Interior of a newly constructed office space",
+      "imageUrl": "https://images.unsplash.com/photo-1706074797611-a02f9ed06439?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8b2ZmaWNlJTIwaW50ZXJpb3J8ZW58MHx8fHwxNzY0MDkwOTk5fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "office interior"
+    },
+    {
+      "id": "project-3",
+      "description": "Architectural detail of a building facade",
+      "imageUrl": "https://images.unsplash.com/photo-1494177242659-c726060f48dd?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8YnVpbGRpbmclMjBmYWNhZGV8ZW58MHx8fHwxNzY0MDU1NjAyfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "building facade"
+    },
+    {
+      "id": "project-4",
+      "description": "A residential construction site",
+      "imageUrl": "https://images.unsplash.com/photo-1503387762-592deb58ef4e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxyZXNpZGVudGlhbCUyMGNvbnN0cnVjdGlvbnxlbnwwfHx8fDE3NjQxMjc5OTd8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "residential construction"
+    }
+  ]
 }

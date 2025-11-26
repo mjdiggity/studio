@@ -1,0 +1,106 @@
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { claims } from '@/lib/data';
+import { notFound } from 'next/navigation';
+import { PlusCircle, Settings, Download } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+export default function ProjectClaimsPage({
+  params,
+}: {
+  params: { id: string };
+}) {
+  const projectClaims = claims.filter((c) => c.projectId === params.id);
+  if (!projectClaims) {
+    notFound();
+  }
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+    }).format(value);
+  };
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle>Progress Claims</CardTitle>
+        <div className="flex gap-2">
+          <Button variant="outline">
+            <Settings className="mr-2 h-4 w-4" />
+            SOV Settings
+          </Button>
+          <Button>
+            <PlusCircle className="mr-2 h-4 w-4" />
+            New Claim
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Claim No</TableHead>
+              <TableHead>Claim Period</TableHead>
+              <TableHead>Claim Date</TableHead>
+              <TableHead className="text-right">Total Claimed</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {projectClaims.map((claim) => {
+              const totalClaimed = claim.items.reduce(
+                (sum, item) => sum + item.thisPeriod,
+                0
+              );
+              return (
+                <TableRow key={claim.id}>
+                  <TableCell className="font-medium">{claim.claimNo}</TableCell>
+                  <TableCell>{`${new Date(claim.periodFrom).toLocaleDateString()} - ${new Date(claim.periodTo).toLocaleDateString()}`}</TableCell>
+                  <TableCell>
+                    {new Date(claim.claimDate).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {formatCurrency(totalClaimed)}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        claim.status === 'Approved' ? 'default' : 'secondary'
+                      }
+                      className={cn(claim.status === 'Approved' && "bg-green-600")}
+                    >
+                      {claim.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button variant="ghost" size="icon">
+                      <Download className="h-4 w-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
