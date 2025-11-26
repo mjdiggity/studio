@@ -4,6 +4,7 @@ import {
   signInAnonymously,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  UserCredential,
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -18,48 +19,52 @@ export function initiateAnonymousSignIn(authInstance: Auth): void {
 }
 
 /** Initiate email/password sign-up. */
-export function initiateEmailSignUp(
+export async function initiateEmailSignUp(
   authInstance: Auth,
   email: string,
   password: string
 ): Promise<void> {
   const firestore = getFirestore(authInstance.app);
+  let userCredential: UserCredential;
 
-  return new Promise((resolve, reject) => {
-    createUserWithEmailAndPassword(authInstance, email, password)
-      .then((userCredential) => {
-        const user = userCredential.user;
-        const companyId = user.uid;
-        const companyRef = doc(firestore, 'companies', companyId);
+  try {
+    userCredential = await createUserWithEmailAndPassword(
+      authInstance,
+      email,
+      password
+    );
+  } catch (error) {
+    console.error('Error during sign up:', error);
+    // Re-throw to be caught by the calling UI
+    throw error;
+  }
 
-        const newCompany = {
-          id: companyId,
-          name: `${email.split('@')[0]}'s Company`,
-          members: {
-            [user.uid]: 'owner',
-          },
-        };
+  const user = userCredential.user;
+  const companyId = user.uid;
+  const companyRef = doc(firestore, 'companies', companyId);
 
-        setDoc(companyRef, newCompany)
-          .then(() => {
-            // Company created, auth state listener will handle UI
-            resolve();
-          })
-          .catch((error) => {
-            const contextualError = new FirestorePermissionError({
-              path: companyRef.path,
-              operation: 'create',
-              requestResourceData: newCompany,
-            });
-            errorEmitter.emit('permission-error', contextualError);
-            reject(contextualError);
-          });
-      })
-      .catch((error) => {
-        console.error('Error during sign up:', error);
-        reject(error);
-      });
-  });
+  const newCompany = {
+    id: companyId,
+    name: `${email.split('@')[0]}'s Company`,
+    members: {
+      [user.uid]: 'owner',
+    },
+  };
+
+  try {
+    // Await the creation of the company document
+    await setDoc(companyRef, newCompany);
+  } catch (error) {
+    // If company creation fails, we emit a contextual error for debugging
+    const contextualError = new FirestorePermissionError({
+      path: companyRef.path,
+      operation: 'create',
+      requestResourceData: newCompany,
+    });
+    errorEmitter.emit('permission-error', contextualError);
+    // Also re-throw this so the UI can know the full signup process failed
+    throw contextualError;
+  }
 }
 
 /** Initiate email/password sign-in (non-blocking). */
@@ -68,14 +73,14 @@ export function initiateEmailSignIn(
   email: string,
   password: string
 ): Promise<void> {
-    return new Promise((resolve, reject) => {
-        signInWithEmailAndPassword(authInstance, email, password)
-            .then(() => {
-                resolve();
-            })
-            .catch((error) => {
-                console.error('Email sign-in error:', error);
-                reject(error);
-            });
-    });
+  return new Promise((resolve, reject) => {
+    signInWithEmailAndPassword(authInstance, email, password)
+      .then(() => {
+        resolve();
+      })
+      .catch((error) => {
+        console.error('Email sign-in error:', error);
+        reject(error);
+      });
+  });
 }
