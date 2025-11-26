@@ -9,9 +9,10 @@ import type { Project } from '@/lib/types';
 import { AddProjectForm } from '@/components/projects/add-project-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Image from 'next/image';
+import { useState } from 'react';
 
 // Mock data to replace Firebase
-const mockProjects: Project[] = [
+const mockProjectsData: Project[] = [
   {
     id: 'project-1',
     name: 'Downtown Tower',
@@ -45,7 +46,18 @@ const mockProjects: Project[] = [
 ];
 
 export default function DashboardPage() {
-  const projects = mockProjects;
+  const [projects, setProjects] = useState<Project[]>(mockProjectsData);
+
+  const handleAddProject = (newProjectData: Omit<Project, 'id' | 'companyId' | 'logoUrl'>) => {
+    const newProject: Project = {
+      ...newProjectData,
+      id: `project-${Date.now()}`,
+      companyId: 'mock-company',
+      logoUrl: `https://picsum.photos/seed/${Date.now()}/600/400`,
+    };
+    setProjects(prevProjects => [newProject, ...prevProjects]);
+  };
+
 
   // Mock user state
   const user = { uid: 'mock-user' }; 
@@ -77,7 +89,7 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Dashboard">
-        <AddProjectForm>
+        <AddProjectForm onProjectAdded={handleAddProject}>
           <Button>
             <PlusCircle className="mr-2 h-4 w-4" />
             Add New Project
@@ -141,7 +153,7 @@ export default function DashboardPage() {
             <p className="mb-4 mt-2 text-sm text-muted-foreground">
               Get started by adding your first project.
             </p>
-            <AddProjectForm>
+            <AddProjectForm onProjectAdded={handleAddProject}>
               <Button>
                 <PlusCircle className="mr-2 h-4 w-4" /> Add New Project
               </Button>

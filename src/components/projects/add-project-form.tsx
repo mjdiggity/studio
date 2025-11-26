@@ -24,6 +24,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import type { Project } from '@/lib/types';
+
 
 const projectFormSchema = z.object({
   name: z.string().min(1, 'Project name is required'),
@@ -39,7 +41,13 @@ const projectFormSchema = z.object({
 
 type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
-export function AddProjectForm({ children }: { children: React.ReactNode }) {
+type AddProjectFormProps = {
+    children: React.ReactNode;
+    onProjectAdded: (project: Omit<Project, 'id' | 'companyId' | 'logoUrl'>) => void;
+};
+
+
+export function AddProjectForm({ children, onProjectAdded }: AddProjectFormProps) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
 
@@ -55,8 +63,7 @@ export function AddProjectForm({ children }: { children: React.ReactNode }) {
   });
 
   const onSubmit = (values: ProjectFormValues) => {
-    // This is where you would handle the form submission, e.g., send to an API
-    console.log('New Project Values:', values);
+    onProjectAdded(values);
     
     toast({
       title: 'Project Created (Mock)',
