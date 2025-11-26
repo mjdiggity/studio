@@ -21,42 +21,6 @@ import type { Project, Variation, RequestForInformation as Rfi, ExtensionOfTime 
 import { useState, useEffect } from 'react';
 import { Separator } from '@/components/ui/separator';
 
-
-// Mock data to replace Firebase
-const mockProjects: Project[] = [
-  {
-    id: 'project-1',
-    name: 'Downtown Tower',
-    client: 'Acme Corporation',
-    startDate: '2024-01-15',
-    finishDate: '2025-06-30',
-    contractTotal: 50000000,
-    companyId: 'mock-company',
-  },
-  {
-    id: 'project-2',
-    name: 'Suburban Mall',
-    client: 'Global Retail Inc.',
-    startDate: '2023-08-01',
-    finishDate: '2024-12-20',
-    contractTotal: 75000000,
-    companyId: 'mock-company',
-  },
-];
-
-const mockVariations: Variation[] = [
-    { id: 'v1', projectId: 'project-1', voNo: 'VO1', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
-];
-
-const mockRfis: Rfi[] = [
-    { id: 'rfi1', projectId: 'project-1', rfiNo: 1, subject: 'Foundation specs', details: '...', dateRequested: '2024-02-01', dateDue: '2024-02-08' },
-];
-
-const mockEots: Eot[] = [
-    { id: 'eot1', projectId: 'project-1', eotNo: 1, reason: 'Weather delay', daysRequested: 5, dateRequested: '2024-03-01', status: 'Pending' },
-];
-
-
 function StatListItem({
   label,
   value,
@@ -88,25 +52,27 @@ export default function ProjectContractPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const foundProject = mockProjects.find(p => p.id === projectId) || null;
+    const savedProjects = localStorage.getItem('projects');
+    const allProjects = savedProjects ? JSON.parse(savedProjects) : [];
+    const foundProject = allProjects.find((p: Project) => p.id === projectId) || null;
     setProject(foundProject);
 
     const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
     const allVariations = savedVariationsRaw
       ? JSON.parse(savedVariationsRaw)
-      : mockVariations.filter(v => v.projectId === projectId);
+      : [];
     setVariations(allVariations);
     
     const savedRfisRaw = localStorage.getItem(`rfis_${projectId}`);
     const allRfis = savedRfisRaw
       ? JSON.parse(savedRfisRaw)
-      : mockRfis.filter(r => r.projectId === projectId);
+      : [];
     setRfis(allRfis);
 
     const savedEotsRaw = localStorage.getItem(`eots_${projectId}`);
     const allEots = savedEotsRaw
       ? JSON.parse(savedEotsRaw)
-      : mockEots.filter(e => e.projectId === projectId);
+      : [];
     setEots(allEots);
     
     setIsLoading(false);

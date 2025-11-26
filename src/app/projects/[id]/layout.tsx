@@ -7,7 +7,7 @@ import type { Project } from '@/lib/types';
 import { useEffect, useState } from 'react';
 
 // Mock data to replace Firebase
-const mockProjects: Project[] = [
+const mockProjectsData: Project[] = [
   {
     id: 'project-1',
     name: 'Downtown Tower',
@@ -40,6 +40,7 @@ const mockProjects: Project[] = [
   },
 ];
 
+
 export default function ProjectLayout({
   children,
 }: {
@@ -48,11 +49,27 @@ export default function ProjectLayout({
   const params = useParams();
   const projectId = params.id as string;
   const [project, setProject] = useState<Project | null | undefined>(undefined);
+  
+  // A global state for all projects to allow updates
+  const [allProjects, setAllProjects] = useState<Project[]>(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('projects') : null;
+    return saved ? JSON.parse(saved) : mockProjectsData;
+  });
 
   useEffect(() => {
-    const foundProject = mockProjects.find((p) => p.id === projectId);
+    const foundProject = allProjects.find((p) => p.id === projectId);
     setProject(foundProject || null);
-  }, [projectId]);
+  }, [projectId, allProjects]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+        localStorage.setItem('projects', JSON.stringify(allProjects));
+    }
+  }, [allProjects]);
+
+  const handleProjectUpdate = (updatedProject: Project) => {
+    setAllProjects(prevProjects => prevProjects.map(p => p.id === updatedProject.id ? updatedProject : p));
+  };
 
   if (project === undefined) {
     return <div>Loading project...</div>;
@@ -64,7 +81,7 @@ export default function ProjectLayout({
 
   return (
     <div className="flex flex-col gap-8">
-      <ProjectHeader project={project} />
+      <ProjectHeader project={project} onProjectUpdated={handleProjectUpdate} />
       <ProjectNav projectId={project.id} />
       <div>{children}</div>
     </div>

@@ -9,7 +9,7 @@ import type { Project } from '@/lib/types';
 import { AddProjectForm } from '@/components/projects/add-project-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 // Mock data to replace Firebase
 const mockProjectsData: Project[] = [
@@ -46,7 +46,25 @@ const mockProjectsData: Project[] = [
 ];
 
 export default function DashboardPage() {
-  const [projects, setProjects] = useState<Project[]>(mockProjectsData);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const savedProjects = localStorage.getItem('projects');
+    if (savedProjects) {
+        setProjects(JSON.parse(savedProjects));
+    } else {
+        setProjects(mockProjectsData);
+    }
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+      if (!isLoading) {
+        localStorage.setItem('projects', JSON.stringify(projects));
+      }
+  }, [projects, isLoading]);
+
 
   const handleAddProject = (newProjectData: Omit<Project, 'id' | 'companyId' | 'logoUrl'>) => {
     const newProject: Project = {
@@ -85,6 +103,10 @@ export default function DashboardPage() {
   const totalProjects = projects?.length ?? 0;
   const totalValue =
     projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
+  
+  if (isLoading) {
+    return <div>Loading projects...</div>
+  }
 
   return (
     <div className="flex flex-col gap-8">
