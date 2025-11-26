@@ -15,18 +15,17 @@ export default function ProjectLayout({
   const params = useParams();
   const projectId = params.id as string;
   const firestore = useFirestore();
-  const { user } = useUser();
-  // The user's company ID is their UID
+  const { user, isUserLoading } = useUser();
   const companyId = user?.uid;
 
   const projectRef = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
+    if (!firestore || !companyId || !projectId) return null;
     return doc(firestore, 'companies', companyId, 'projects', projectId);
-  }, [firestore, companyId, projectId, user]);
+  }, [firestore, companyId, projectId]);
 
-  const { data: project, isLoading } = useDoc<Project>(projectRef);
+  const { data: project, isLoading: isProjectLoading } = useDoc<Project>(projectRef);
 
-  if (isLoading) {
+  if (isUserLoading || isProjectLoading) {
     return <div>Loading project...</div>;
   }
 
