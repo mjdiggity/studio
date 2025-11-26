@@ -51,10 +51,11 @@ export async function initiateEmailSignUp(
     },
   };
 
+  // The setDoc operation is now awaited to ensure it completes
+  // before any other data fetches can occur.
   try {
-    // Await the creation of the company document
     await setDoc(companyRef, newCompany);
-  } catch (error) {
+  } catch (serverError) {
     // If company creation fails, we emit a contextual error for debugging
     const contextualError = new FirestorePermissionError({
       path: companyRef.path,

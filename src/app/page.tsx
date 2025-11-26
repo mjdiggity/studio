@@ -14,30 +14,26 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
 
-  // Use the user's UID as the companyId.
-  // After signup, a company is created with the user's UID as the ID.
+  // The user's UID is their companyId.
   const companyId = user?.uid;
 
   const projectsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !user) return null;
+    // Only create the query if the user is authenticated and we have a companyId.
+    if (!firestore || !companyId) return null;
     return collection(firestore, 'companies', companyId, 'projects');
-  }, [firestore, companyId, user]);
+  }, [firestore, companyId]);
 
   const {
     data: projects,
     isLoading: isLoadingProjects,
   } = useCollection<Project>(projectsQuery);
 
-  const totalProjects = projects?.length ?? 0;
-  const totalValue =
-    projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
-  
-  // Total claimed is removed for now to avoid permission issues with new users
-
-  if (isLoadingProjects || isUserLoading) {
+  // Show loading state while waiting for auth or data.
+  if (isUserLoading || (user && isLoadingProjects)) {
     return <div>Loading...</div>;
   }
   
+  // If the user is not logged in, show the landing page.
   if (!user) {
     return (
       <div className="flex h-[80vh] flex-col items-center justify-center gap-4 text-center">
@@ -57,6 +53,11 @@ export default function DashboardPage() {
       </div>
     );
   }
+
+  // Once loaded, calculate the stats.
+  const totalProjects = projects?.length ?? 0;
+  const totalValue =
+    projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
 
   return (
     <div className="flex flex-col gap-8">
