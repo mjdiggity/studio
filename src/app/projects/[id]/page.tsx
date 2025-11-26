@@ -14,10 +14,12 @@ import {
   Plus,
   HelpCircle,
   Clock,
+  User,
 } from 'lucide-react';
 import { ProgressClaimChart } from '@/components/charts/progress-claim-chart';
 import type { Project, Variation, RequestForInformation as Rfi, ExtensionOfTime as Eot } from '@/lib/types';
 import { useState, useEffect } from 'react';
+import { Separator } from '@/components/ui/separator';
 
 
 // Mock data to replace Firebase
@@ -55,27 +57,23 @@ const mockEots: Eot[] = [
 ];
 
 
-function StatCard({
-  title,
+function StatListItem({
+  label,
   value,
   icon,
 }: {
-  title: string;
+  label: string;
   value: string;
   icon: React.ReactNode;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base font-medium text-muted-foreground">
-          {icon}
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-2xl font-bold">{value}</p>
-      </CardContent>
-    </Card>
+    <div className="flex items-center justify-between p-3 hover:bg-muted/50 rounded-md">
+      <div className="flex items-center gap-3">
+        <div className="text-muted-foreground">{icon}</div>
+        <span className="text-sm font-medium">{label}</span>
+      </div>
+      <span className="text-sm font-semibold">{value}</span>
+    </div>
   );
 }
 
@@ -129,51 +127,65 @@ export default function ProjectContractPage() {
 
   const openRfis = rfis?.filter((r) => !r.answer).length ?? 0;
   const pendingEots = eots?.filter((e) => e.status === 'Pending').length ?? 0;
+  
+  const formatCurrency = (value: number) =>
+    `$${(value / 1000000).toFixed(2)}M`;
+
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Client"
-          value={project.client}
-          icon={<FileText className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Start Date"
-          value={new Date(project.startDate).toLocaleDateString()}
-          icon={<Calendar className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Finish Date"
-          value={new Date(project.finishDate).toLocaleDateString()}
-          icon={<Calendar className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Contract Total"
-          value={`$${(project.contractTotal / 1000000).toFixed(2)}M`}
-          icon={<DollarSign className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Variations Total"
-          value={`$${(variationsTotal / 1000000).toFixed(2)}M`}
-          icon={<Plus className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Revised Total"
-          value={`$${((project.contractTotal + variationsTotal) / 1000000).toFixed(2)}M`}
-          icon={<DollarSign className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Open RFIs"
-          value={openRfis.toString()}
-          icon={<HelpCircle className="h-5 w-5" />}
-        />
-        <StatCard
-          title="Pending EOTs"
-          value={pendingEots.toString()}
-          icon={<Clock className="h-5 w-5" />}
-        />
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Contract Summary</CardTitle>
+        </CardHeader>
+        <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2">
+                <StatListItem
+                label="Client"
+                value={project.client}
+                icon={<User className="h-5 w-5" />}
+                />
+                <StatListItem
+                label="Start Date"
+                value={new Date(project.startDate).toLocaleDateString()}
+                icon={<Calendar className="h-5 w-5" />}
+                />
+                 <StatListItem
+                label="Finish Date"
+                value={new Date(project.finishDate).toLocaleDateString()}
+                icon={<Calendar className="h-5 w-5" />}
+                />
+                <Separator className="my-2 md:hidden" />
+                 <StatListItem
+                label="Contract Total"
+                value={formatCurrency(project.contractTotal)}
+                icon={<FileText className="h-5 w-5" />}
+                />
+                <StatListItem
+                label="Variations Total"
+                value={formatCurrency(variationsTotal)}
+                icon={<Plus className="h-5 w-5" />}
+                />
+                <StatListItem
+                label="Revised Total"
+                value={formatCurrency(project.contractTotal + variationsTotal)}
+                icon={<DollarSign className="h-5 w-5" />}
+                />
+                 <Separator className="my-2" />
+                 <StatListItem
+                label="Open RFIs"
+                value={openRfis.toString()}
+                icon={<HelpCircle className="h-5 w-5" />}
+                />
+                <StatListItem
+                label="Pending EOTs"
+                value={pendingEots.toString()}
+                icon={<Clock className="h-5 w-5" />}
+                />
+            </div>
+        </CardContent>
+      </Card>
+      
       <Card>
         <CardHeader>
           <CardTitle>Progress Claim Summary</CardTitle>
