@@ -98,11 +98,6 @@ export default function ProjectClaimsPage() {
   }, [project, approvedVariationsTotal]);
 
 
-  if (isLoading || !project) {
-    return <div>Loading claims...</div>;
-  }
-
-
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -122,6 +117,10 @@ export default function ProjectClaimsPage() {
     return acc + totalClaimedInThisClaim;
   }, 0);
   
+  if (isLoading || !project) {
+    return <div>Loading claims...</div>;
+  }
+
   let cumulativeClaimed = 0;
 
   return (
