@@ -13,6 +13,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableFooter,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -88,6 +89,14 @@ export default function ProjectClaimsPage() {
       minimumFractionDigits: 2,
     }).format(value);
   };
+  
+  const totalOfAllClaims = projectClaims.reduce((acc, claim) => {
+    const totalClaimedInThisClaim = (claim.claimItems || []).reduce(
+        (sum, item) => sum + item.thisPeriod,
+        0
+    );
+    return acc + totalClaimedInThisClaim;
+  }, 0);
 
   return (
     <Card>
@@ -164,6 +173,13 @@ export default function ProjectClaimsPage() {
               );
             })}
           </TableBody>
+          <TableFooter>
+            <TableRow>
+                <TableCell colSpan={3} className="font-bold">Total</TableCell>
+                <TableCell className="text-right font-bold">{formatCurrency(totalOfAllClaims)}</TableCell>
+                <TableCell colSpan={2}></TableCell>
+            </TableRow>
+          </TableFooter>
         </Table>
         ) : (
           <div className="flex flex-col items-center justify-center rounded-md border border-dashed p-12 text-center">
