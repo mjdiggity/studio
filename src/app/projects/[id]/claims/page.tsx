@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import { PlusCircle, Settings, Download } from 'lucide-react';
@@ -29,13 +29,14 @@ export default function ProjectClaimsPage({
   params: { id: string };
 }) {
   const firestore = useFirestore();
+  const { user } = useUser();
   const companyId = 'acme-inc'; // Static companyId
   const projectId = params.id;
 
   const claimsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId) return null;
+    if (!firestore || !companyId || !projectId || !user) return null;
     return collection(firestore, 'companies', companyId, 'projects', projectId, 'claims')
-  }, [firestore, companyId, projectId]);
+  }, [firestore, companyId, projectId, user]);
 
   const { data: projectClaims, isLoading } = useCollection<Claim>(claimsQuery);
 
@@ -44,7 +45,17 @@ export default function ProjectClaimsPage({
   }
 
   if (!projectClaims) {
-    notFound();
+    // This can happen if the user is not authenticated or there are no claims
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Progress Claims</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p>No claims found for this project.</p>
+        </CardContent>
+      </Card>
+    )
   }
 
   const formatCurrency = (value: number) => {

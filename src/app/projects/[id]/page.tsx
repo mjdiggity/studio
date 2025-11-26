@@ -6,7 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useDoc, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import {
@@ -50,25 +50,26 @@ export default function ProjectContractPage({
   params: { id: string };
 }) {
   const firestore = useFirestore();
+  const { user } = useUser();
   const companyId = 'acme-inc'; // Static companyId
   const projectId = params.id;
 
   const projectRef = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId) return null;
+    if (!firestore || !companyId || !projectId || !user) return null;
     return doc(firestore, 'companies', companyId, 'projects', projectId)
-  }, [firestore, companyId, projectId]);
+  }, [firestore, companyId, projectId, user]);
   const variationsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId) return null;
+    if (!firestore || !companyId || !projectId || !user) return null;
     return collection(firestore, 'companies', companyId, 'projects', projectId, 'variations')
-  }, [firestore, companyId, projectId]);
+  }, [firestore, companyId, projectId, user]);
   const rfisQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId) return null;
+    if (!firestore || !companyId || !projectId || !user) return null;
     return collection(firestore, 'companies', companyId, 'projects', projectId, 'requestsForInformation')
-  }, [firestore, companyId, projectId]);
+  }, [firestore, companyId, projectId, user]);
   const eotsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId) return null;
+    if (!firestore || !companyId || !projectId || !user) return null;
     return collection(firestore, 'companies', companyId, 'projects', projectId, 'extensionsOfTime')
-  }, [firestore, companyId, projectId]);
+  }, [firestore, companyId, projectId, user]);
 
   const { data: project, isLoading: projectLoading } = useDoc<Project>(projectRef);
   const { data: variations, isLoading: variationsLoading } = useCollection<Variation>(variationsQuery);

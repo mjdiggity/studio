@@ -12,15 +12,15 @@ import type { Project, Claim, ClaimItem } from '@/lib/types';
 
 export default function DashboardPage() {
   const firestore = useFirestore();
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
 
   // TODO: This assumes one company for now. This should be dynamic.
   const companyId = 'acme-inc';
 
   const projectsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId) return null;
+    if (!firestore || !companyId || !user) return null;
     return collection(firestore, 'companies', companyId, 'projects');
-  }, [firestore, companyId]);
+  }, [firestore, companyId, user]);
 
   const {
     data: projects,
@@ -28,13 +28,13 @@ export default function DashboardPage() {
   } = useCollection<Project>(projectsQuery);
 
   const claimsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId) return null;
+    if (!firestore || !companyId || !user) return null;
     // This is a collection group query to get all claims across all projects for a company
     // This is not ideal for performance, but good for a quick dashboard.
     // A better approach would be to have a separate aggregated collection.
     // The collectionGroup query requires an index.
     return collection(firestore, `companies/${companyId}/projects/p1/claims`);
-  }, [firestore, companyId]);
+  }, [firestore, companyId, user]);
 
   const {
     data: claims,
@@ -56,7 +56,7 @@ export default function DashboardPage() {
       return sum + claimTotal;
     }, 0) ?? 0;
 
-  if (isLoadingProjects || isLoadingClaims) {
+  if (isLoadingProjects || isLoadingClaims || isUserLoading) {
     return <div>Loading...</div>;
   }
   

@@ -10,22 +10,23 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useDoc, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
 import type { Project, Claim, ClaimItem } from '@/lib/types';
 
 export function ProgressClaimChart({ projectId }: { projectId: string }) {
   const firestore = useFirestore();
+  const { user } = useUser();
   const companyId = 'acme-inc'; // Static companyId
 
   const projectRef = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId) return null;
+    if (!firestore || !companyId || !projectId || !user) return null;
     return doc(firestore, 'companies', companyId, 'projects', projectId)
-  }, [firestore, companyId, projectId]);
+  }, [firestore, companyId, projectId, user]);
   const claimsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId) return null;
+    if (!firestore || !companyId || !projectId || !user) return null;
     return collection(firestore, 'companies', companyId, 'projects', projectId, 'claims')
-  }, [firestore, companyId, projectId]);
+  }, [firestore, companyId, projectId, user]);
 
   const { data: project, isLoading: projectLoading } = useDoc<Project>(projectRef);
   const { data: projectClaims, isLoading: claimsLoading } = useCollection<Claim>(claimsQuery);
