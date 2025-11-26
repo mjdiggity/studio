@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { Claim, SovItem, ClaimItem } from '@/lib/types';
 import { useSov } from '@/hooks/use-sov';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 
 interface EditClaimFormProps {
   claim: Claim;
+  onSave: (updatedClaim: Claim) => void;
 }
 
 const formatCurrency = (value: number) =>
@@ -20,20 +21,69 @@ const formatCurrency = (value: number) =>
     currency: 'USD',
   }).format(value);
 
-export function EditClaimForm({ claim }: EditClaimFormProps) {
+export function EditClaimForm({ claim, onSave }: EditClaimFormProps) {
   const { sovItems } = useSov(claim.projectId);
-  const [claimItems, setClaimItems] = useState<Record<string, number>>({});
   const { toast } = useToast();
   const router = useRouter();
 
-  // Initialize claim items from SOV
+  const [claimItems, setClaimItems] = useState<ClaimItem[]>(claim.claimItems || []);
+
+  const getClaimItem = (sovId: string): ClaimItem => {
+    let item = claimItems.find(ci => ci.id === sovId);
+    if (!item) {
+        const sovItem = sovItems.find(s => s.id === sovId);
+        item = {
+            id: sovId,
+            claimId: claim.id,
+            descriptionOfWork: sovItem?.description || '',
+            total: sovItem?.value || 0,
+            previous: 0, // This would be calculated in a real app
+            thisPeriod: 0,
+            totalCompleted: 0,
+            percentage: 0,
+            balance: sovItem?.value || 0,
+        }
+    }
+    return item;
+  }
+
+  const handlePercentageChange = (sovId: string, percentageStr: string) => {
+    const percentage = parseFloat(percentageStr) || 0;
+    const sovItem = sovItems.find(s => s.id === sovId);
+    if (!sovItem) return;
+
+    const thisPeriod = (sovItem.value * percentage) / 100;
+
+    setClaimItems(prev => {
+        const existingItemIndex = prev.findIndex(item => item.id === sovId);
+        if (existingItemIndex > -1) {
+            const newItems = [...prev];
+            newItems[existingItemIndex] = { ...newItems[existingItemIndex], thisPeriod, percentage };
+            return newItems;
+        } else {
+            return [...prev, {
+                id: sovId,
+                claimId: claim.id,
+                descriptionOfWork: sovItem.description,
+                total: sovItem.value,
+                previous: 0, // placeholder
+                thisPeriod,
+                totalCompleted: thisPeriod, // placeholder
+                percentage,
+                balance: sovItem.value - thisPeriod, // placeholder
+            }];
+        }
+    });
+  };
+
   const processedSovItems = useMemo(() => {
     return sovItems.map((sovItem) => {
+      const claimItem = getClaimItem(sovItem.id);
       // For this mock, we assume previous claims are zero. 
       // A real implementation would fetch all previous approved claims and sum them up.
-      const previousClaimed = 0; 
+      const previousClaimed = claimItem.previous;
       
-      const thisPeriodValue = claimItems[sovItem.id] || 0;
+      const thisPeriodValue = claimItem.thisPeriod || 0;
       const totalCompleted = previousClaimed + thisPeriodValue;
       const balance = sovItem.value - totalCompleted;
 
@@ -43,14 +93,10 @@ export function EditClaimForm({ claim }: EditClaimFormProps) {
         thisPeriod: thisPeriodValue,
         totalCompleted: totalCompleted,
         balance: balance,
+        percentage: claimItem.percentage || 0,
       };
     });
   }, [sovItems, claimItems]);
-
-  const handleThisPeriodChange = (sovId: string, value: string) => {
-    const numericValue = parseFloat(value) || 0;
-    setClaimItems(prev => ({ ...prev, [sovId]: numericValue }));
-  };
 
   const totals = useMemo(() => {
     return processedSovItems.reduce((acc, item) => {
@@ -64,8 +110,19 @@ export function EditClaimForm({ claim }: EditClaimFormProps) {
   }, [processedSovItems]);
 
   const handleSave = () => {
-    // In a real app, this would save to the backend.
-    console.log("Saving claim items:", claimItems);
+    const updatedClaimItems = processedSovItems.map(item => ({
+        id: item.id,
+        claimId: claim.id,
+        descriptionOfWork: item.description,
+        total: item.value,
+        previous: item.previous,
+        thisPeriod: item.thisPeriod,
+        totalCompleted: item.totalCompleted,
+        percentage: item.percentage,
+        balance: item.balance
+    }));
+    const updatedClaim = { ...claim, claimItems: updatedClaimItems };
+    onSave(updatedClaim);
     toast({
       title: 'Claim Saved',
       description: 'Your progress claim has been saved as a draft.',
@@ -86,7 +143,8 @@ export function EditClaimForm({ claim }: EditClaimFormProps) {
                 <TableHead className="min-w-[300px]">Description of Work</TableHead>
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead className="text-right">Previous</TableHead>
-                <TableHead className="text-right w-[150px]">This Period</TableHead>
+                <TableHead className="text-right w-[150px]">This Period (%)</TableHead>
+                <TableHead className="text-right">This Period ($)</TableHead>
                 <TableHead className="text-right">Total Completed</TableHead>
                 <TableHead className="text-right">Balance</TableHead>
               </TableRow>
@@ -97,14 +155,18 @@ export function EditClaimForm({ claim }: EditClaimFormProps) {
                   <TableCell>{item.description}</TableCell>
                   <TableCell className="text-right">{formatCurrency(item.value)}</TableCell>
                   <TableCell className="text-right">{formatCurrency(item.previous)}</TableCell>
-                  <TableCell className="text-right">
-                    <Input
-                      type="number"
-                      value={item.thisPeriod}
-                      onChange={(e) => handleThisPeriodChange(item.id, e.target.value)}
-                      className="h-8 text-right"
-                    />
+                  <TableCell className="text-right w-[120px]">
+                    <div className='relative'>
+                      <Input
+                        type="number"
+                        value={item.percentage}
+                        onChange={(e) => handlePercentageChange(item.id, e.target.value)}
+                        className="h-8 pr-6 text-right"
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+                    </div>
                   </TableCell>
+                  <TableCell className="text-right">{formatCurrency(item.thisPeriod)}</TableCell>
                   <TableCell className="text-right">{formatCurrency(item.totalCompleted)}</TableCell>
                   <TableCell className="text-right">{formatCurrency(item.balance)}</TableCell>
                 </TableRow>
@@ -114,6 +176,7 @@ export function EditClaimForm({ claim }: EditClaimFormProps) {
                 <TableCell>Totals</TableCell>
                 <TableCell className="text-right">{formatCurrency(totals.total)}</TableCell>
                 <TableCell className="text-right">{formatCurrency(totals.previous)}</TableCell>
+                <TableCell className="text-right"></TableCell>
                 <TableCell className="text-right">{formatCurrency(totals.thisPeriod)}</TableCell>
                 <TableCell className="text-right">{formatCurrency(totals.totalCompleted)}</TableCell>
                 <TableCell className="text-right">{formatCurrency(totals.balance)}</TableCell>

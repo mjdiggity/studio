@@ -20,15 +20,15 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { PlusCircle, Settings, Download, Edit } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Claim } from '@/lib/types';
+import type { Claim, ClaimItem } from '@/lib/types';
 import { useEffect, useState } from 'react';
 import { AddClaimForm } from '@/components/claims/add-claim-form';
 import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
 
 
 const mockClaims: Claim[] = [
-    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, balance: 0 }], retentionHeld: 5000 },
-    { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [ { id: 'ci-2', claimId: 'claim-2', descriptionOfWork: 'Foundations', total: 100000, previous: 0, thisPeriod: 75000, totalCompleted: 75000, balance: 25000 }], retentionHeld: 7500 },
+    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, percentage: 100, balance: 0 }], retentionHeld: 5000 },
+    { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [ { id: 'ci-2', claimId: 'claim-2', descriptionOfWork: 'Foundations', total: 100000, previous: 0, thisPeriod: 75000, totalCompleted: 75000, percentage: 75, balance: 25000 }], retentionHeld: 7500 },
 ];
 
 
@@ -40,10 +40,23 @@ export default function ProjectClaimsPage() {
 
   useEffect(() => {
     // Simulating fetching claims for a specific project
-    const filteredClaims = mockClaims.filter(c => c.projectId === projectId);
-    setProjectClaims(filteredClaims);
+    // In a real app, this might be a single state managed higher up
+    const savedClaims = localStorage.getItem(`claims_${projectId}`);
+    if (savedClaims) {
+        setProjectClaims(JSON.parse(savedClaims));
+    } else {
+        const filteredClaims = mockClaims.filter(c => c.projectId === projectId);
+        setProjectClaims(filteredClaims);
+    }
     setIsLoading(false);
   }, [projectId]);
+
+  useEffect(() => {
+    // Persist changes to mock data in localStorage
+    if (!isLoading) {
+        localStorage.setItem(`claims_${projectId}`, JSON.stringify(projectClaims));
+    }
+  }, [projectClaims, projectId, isLoading]);
 
   const handleAddClaim = (newClaimData: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems' >) => {
     const newClaim: Claim = {
@@ -55,6 +68,7 @@ export default function ProjectClaimsPage() {
       claimItems: [],
     };
     setProjectClaims(prevClaims => [...prevClaims, newClaim]);
+    return newClaim;
   };
 
 
@@ -82,7 +96,7 @@ export default function ProjectClaimsPage() {
                 SOV Settings
               </Button>
           </SovSettingsDialog>
-          <AddClaimForm onClaimAdded={handleAddClaim}>
+          <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId}>
             <Button>
               <PlusCircle className="mr-2 h-4 w-4" />
               New Claim
@@ -157,7 +171,7 @@ export default function ProjectClaimsPage() {
             <p className="mb-4 mt-2 text-sm text-muted-foreground">
               Get started by creating your first progress claim.
             </p>
-            <AddClaimForm onClaimAdded={handleAddClaim}>
+            <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId}>
               <Button>
                 <PlusCircle className="mr-2 h-4 w-4" /> New Claim
               </Button>

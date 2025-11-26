@@ -25,6 +25,7 @@ import * as z from 'zod';
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import type { Claim } from '@/lib/types';
+import { useRouter } from 'next/navigation';
 
 const claimFormSchema = z.object({
   claimPeriodFrom: z.string().refine((val) => !isNaN(Date.parse(val)), {
@@ -43,12 +44,14 @@ type ClaimFormValues = z.infer<typeof claimFormSchema>;
 
 type AddClaimFormProps = {
   children: React.ReactNode;
-  onClaimAdded: (claim: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems'>) => void;
+  onClaimAdded: (claim: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems'>) => Claim;
+  projectId: string;
 };
 
-export function AddClaimForm({ children, onClaimAdded }: AddClaimFormProps) {
+export function AddClaimForm({ children, onClaimAdded, projectId }: AddClaimFormProps) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
 
   const form = useForm<ClaimFormValues>({
     resolver: zodResolver(claimFormSchema),
@@ -61,15 +64,17 @@ export function AddClaimForm({ children, onClaimAdded }: AddClaimFormProps) {
   });
 
   const onSubmit = (values: ClaimFormValues) => {
-    onClaimAdded(values);
+    const newClaim = onClaimAdded(values);
 
     toast({
-      title: 'Claim Created (Mock)',
-      description: `A new draft claim has been successfully created.`,
+      title: 'Claim Created',
+      description: `A new draft claim has been created. Please enter the claim details.`,
     });
 
     form.reset();
     setOpen(false);
+
+    router.push(`/projects/${projectId}/claims/${newClaim.id}`);
   };
 
   return (
