@@ -17,11 +17,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useParams } from 'next/navigation';
-import { Edit, Paperclip } from 'lucide-react';
+import { Paperclip } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Variation } from '@/lib/types';
 import { useEffect, useState, useMemo } from 'react';
 import { AddVariationForm } from '@/components/variations/add-variation-form';
+import { EditVariationForm } from '@/components/variations/edit-variation-form';
 
 const mockVariations: Variation[] = [
     { id: 'v1', projectId: 'project-1', voNo: 'VO1', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
@@ -62,6 +63,12 @@ export default function ProjectVariationsPage() {
         projectId: projectId,
     };
     setProjectVariations(prev => [...prev, newVariation]);
+  };
+
+  const handleUpdateVariation = (updatedVariation: Variation) => {
+    setProjectVariations(prev => 
+      prev.map(v => v.id === updatedVariation.id ? updatedVariation : v)
+    );
   };
 
   const nextVoNo = useMemo(() => {
@@ -135,9 +142,7 @@ export default function ProjectVariationsPage() {
                       <Paperclip className="h-4 w-4" />
                     </Button>
                   )}
-                  <Button variant="ghost" size="icon">
-                    <Edit className="h-4 w-4" />
-                  </Button>
+                  <EditVariationForm variation={v} onVariationUpdated={handleUpdateVariation} />
                 </TableCell>
               </TableRow>
             ))}
