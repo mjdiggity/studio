@@ -55,6 +55,7 @@ export interface ClaimItem {
 export interface RequestForInformation {
   id: string;
   projectId: string;
+  rfiNo: number;
   subject: string;
   details: string;
   dateRequested: string;
@@ -66,6 +67,7 @@ export interface RequestForInformation {
 export interface ExtensionOfTime {
   id: string;
   projectId: string;
+  eotNo: number;
   reason: string;
   daysRequested: number;
   dateRequested: string;

@@ -47,11 +47,11 @@ const mockVariations: Variation[] = [
 ];
 
 const mockRfis: Rfi[] = [
-    { id: 'rfi1', projectId: 'project-1', subject: 'Foundation specs', details: '...', dateRequested: '2024-02-01', dateDue: '2024-02-08' },
+    { id: 'rfi1', projectId: 'project-1', rfiNo: 1, subject: 'Foundation specs', details: '...', dateRequested: '2024-02-01', dateDue: '2024-02-08' },
 ];
 
 const mockEots: Eot[] = [
-    { id: 'eot1', projectId: 'project-1', reason: 'Weather delay', daysRequested: 5, dateRequested: '2024-03-01', status: 'Pending' },
+    { id: 'eot1', projectId: 'project-1', eotNo: 1, reason: 'Weather delay', daysRequested: 5, dateRequested: '2024-03-01', status: 'Pending' },
 ];
 
 
@@ -92,9 +92,25 @@ export default function ProjectContractPage() {
   useEffect(() => {
     const foundProject = mockProjects.find(p => p.id === projectId) || null;
     setProject(foundProject);
-    setVariations(mockVariations.filter(v => v.projectId === projectId));
-    setRfis(mockRfis.filter(r => r.projectId === projectId));
-    setEots(mockEots.filter(e => e.projectId === projectId));
+
+    const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
+    const allVariations = savedVariationsRaw
+      ? JSON.parse(savedVariationsRaw)
+      : mockVariations.filter(v => v.projectId === projectId);
+    setVariations(allVariations);
+    
+    const savedRfisRaw = localStorage.getItem(`rfis_${projectId}`);
+    const allRfis = savedRfisRaw
+      ? JSON.parse(savedRfisRaw)
+      : mockRfis.filter(r => r.projectId === projectId);
+    setRfis(allRfis);
+
+    const savedEotsRaw = localStorage.getItem(`eots_${projectId}`);
+    const allEots = savedEotsRaw
+      ? JSON.parse(savedEotsRaw)
+      : mockEots.filter(e => e.projectId === projectId);
+    setEots(allEots);
+    
     setIsLoading(false);
   }, [projectId]);
 
