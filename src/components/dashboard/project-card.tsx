@@ -14,7 +14,7 @@ type ProjectCardProps = {
 export function ProjectCard({ project }: ProjectCardProps) {
   const firestore = useFirestore();
   const { user } = useUser();
-  const companyId = 'acme-inc'; // Static companyId
+  const companyId = user?.uid; 
 
   const claimsQuery = useMemoFirebase(() => {
     if (!firestore || !companyId || !project.id || !user) return null;

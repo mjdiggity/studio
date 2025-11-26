@@ -32,7 +32,7 @@ export default function ProjectVariationsPage({
   const { id: projectId } = use(params);
   const firestore = useFirestore();
   const { user } = useUser();
-  const companyId = 'acme-inc'; // Static companyId
+  const companyId = user?.uid;
 
   const variationsQuery = useMemoFirebase(() => {
     if (!firestore || !companyId || !projectId || !user) return null;

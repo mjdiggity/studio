@@ -17,7 +17,7 @@ import type { Project, Claim, ClaimItem } from '@/lib/types';
 export function ProgressClaimChart({ projectId }: { projectId: string }) {
   const firestore = useFirestore();
   const { user } = useUser();
-  const companyId = 'acme-inc'; // Static companyId
+  const companyId = user?.uid;
 
   const projectRef = useMemoFirebase(() => {
     if (!firestore || !companyId || !projectId || !user) return null;

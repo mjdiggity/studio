@@ -23,7 +23,7 @@ export default function ProjectSchedulePage({
   const { id: projectId } = use(params);
   const firestore = useFirestore();
   const { user } = useUser();
-  const companyId = 'acme-inc'; // Static companyId
+  const companyId = user?.uid;
 
   const projectRef = useMemoFirebase(() => {
     if (!firestore || !companyId || !projectId || !user) return null;

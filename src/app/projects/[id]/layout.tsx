@@ -18,8 +18,8 @@ export default function ProjectLayout({
   const { id: projectId } = use(params);
   const firestore = useFirestore();
   const { user } = useUser();
-  // TODO: This assumes one company for now. This should be dynamic.
-  const companyId = 'acme-inc';
+  // The user's company ID is their UID
+  const companyId = user?.uid;
 
   const projectRef = useMemoFirebase(() => {
     if (!firestore || !companyId || !projectId || !user) return null;

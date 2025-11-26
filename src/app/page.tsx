@@ -14,8 +14,9 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
 
-  // TODO: This assumes one company for now. This should be dynamic.
-  const companyId = 'acme-inc';
+  // Use the user's UID as the companyId.
+  // After signup, a company is created with the user's UID as the ID.
+  const companyId = user?.uid; 
 
   const projectsQuery = useMemoFirebase(() => {
     if (!firestore || !companyId || !user) return null;
@@ -31,7 +32,6 @@ export default function DashboardPage() {
     if (!firestore || !companyId || !user) return null;
     // This is a collection group query to get all claims across all projects for a company
     // This is not ideal for performance, but good for a quick dashboard.
-    // A better approach would be to have a separate aggregated collection.
     // The collectionGroup query requires an index.
     return collection(firestore, `companies/${companyId}/projects/p1/claims`);
   }, [firestore, companyId, user]);

@@ -26,7 +26,7 @@ import { use } from 'react';
 function RfiTab({ projectId }: { projectId: string }) {
   const firestore = useFirestore();
   const { user } = useUser();
-  const companyId = 'acme-inc'; // Static companyId
+  const companyId = user?.uid; 
 
   const rfiQuery = useMemoFirebase(() => {
     if (!firestore || !companyId || !projectId || !user) return null;
@@ -96,7 +96,7 @@ function RfiTab({ projectId }: { projectId: string }) {
 function EotTab({ projectId }: { projectId: string }) {
     const firestore = useFirestore();
     const { user } = useUser();
-    const companyId = 'acme-inc'; // Static companyId
+    const companyId = user?.uid;
 
     const eotQuery = useMemoFirebase(() => {
       if (!firestore || !companyId || !projectId || !user) return null;
