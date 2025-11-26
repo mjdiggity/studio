@@ -38,7 +38,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
   const completionPercentage = project.contractTotal > 0 ? (totalClaimed / project.contractTotal) * 100 : 0;
 
   return (
-    <Card className="overflow-hidden transition-all hover:shadow-md">
+    <Card className="overflow-hidden transition-all hover:shadow-md h-full">
       <CardHeader className="p-0">
         <div className="relative h-48 w-full">
           <Image

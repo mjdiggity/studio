@@ -15,11 +15,9 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
 
-  // The user's UID is their companyId.
   const companyId = user?.uid;
 
   const projectsQuery = useMemoFirebase(() => {
-    // Only create the query if the user is authenticated and we have a companyId.
     if (!firestore || !companyId) return null;
     return collection(firestore, 'companies', companyId, 'projects');
   }, [firestore, companyId]);
@@ -29,12 +27,10 @@ export default function DashboardPage() {
     isLoading: isLoadingProjects,
   } = useCollection<Project>(projectsQuery);
 
-  // Show loading state while waiting for auth or data.
   if (isUserLoading || (user && isLoadingProjects)) {
     return <div>Loading...</div>;
   }
   
-  // If the user is not logged in, show the landing page.
   if (!user) {
     return (
       <div className="flex h-[80vh] flex-col items-center justify-center gap-4 text-center">
@@ -55,7 +51,6 @@ export default function DashboardPage() {
     );
   }
 
-  // Once loaded, calculate the stats.
   const totalProjects = projects?.length ?? 0;
   const totalValue =
     projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
@@ -93,7 +88,7 @@ export default function DashboardPage() {
         {projects && projects.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {projects.map((project) => (
-              <Link href={`/projects/${project.id}`} key={project.id}>
+              <Link href={`/projects/${project.id}`} key={project.id} className="block hover:cursor-pointer">
                 <ProjectCard project={project} />
               </Link>
             ))}
