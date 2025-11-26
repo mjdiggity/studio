@@ -27,8 +27,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     try {
-      initiateEmailSignIn(auth, email, password);
-      // Non-blocking, listener in provider will handle redirect
+      await initiateEmailSignIn(auth, email, password);
       router.push('/');
     } catch (err: any) {
       setError(err.message);

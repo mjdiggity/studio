@@ -27,8 +27,7 @@ export default function SignupPage() {
     e.preventDefault();
     setError(null);
     try {
-      initiateEmailSignUp(auth, email, password);
-      // Non-blocking, listener will redirect
+      await initiateEmailSignUp(auth, email, password);
       router.push('/');
     } catch (err: any) {
       setError(err.message);
