@@ -28,7 +28,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: '/', icon: <Home />, label: 'Dashboard' },
-    { href: '/projects', icon: <HardHat />, label: 'Projects' },
     { href: '/settings', icon: <Settings />, label: 'Settings' },
   ];
 

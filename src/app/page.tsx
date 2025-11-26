@@ -88,7 +88,7 @@ export default function DashboardPage() {
         {projects && projects.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {projects.map((project) => (
-              <Link href={`/projects/${project.id}`} key={project.id} className="block hover:cursor-pointer">
+              <Link href={`/projects/${project.id}`} key={project.id} className="block h-full hover:cursor-pointer">
                 <ProjectCard project={project} />
               </Link>
             ))}
