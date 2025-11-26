@@ -30,6 +30,7 @@ import type { Project } from '@/lib/types';
 const projectFormSchema = z.object({
   name: z.string().min(1, 'Project name is required'),
   client: z.string().min(1, 'Client name is required'),
+  address: z.string().optional(),
   startDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
     message: 'Invalid date',
   }),
@@ -56,6 +57,7 @@ export function AddProjectForm({ children, onProjectAdded }: AddProjectFormProps
     defaultValues: {
       name: '',
       client: '',
+      address: '',
       startDate: '',
       finishDate: '',
       contractTotal: 0,
@@ -104,6 +106,19 @@ export function AddProjectForm({ children, onProjectAdded }: AddProjectFormProps
                   <FormLabel>Client</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g., Acme Corporation" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="address"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Project Address</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., 123 Main St, Anytown" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

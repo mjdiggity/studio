@@ -2,6 +2,7 @@ export interface Project {
   id: string;
   name: string;
   client: string;
+  address?: string;
   startDate: string;
   finishDate: string;
   contractTotal: number;

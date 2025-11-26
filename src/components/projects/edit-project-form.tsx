@@ -31,6 +31,7 @@ import { Settings } from 'lucide-react';
 const projectFormSchema = z.object({
   name: z.string().min(1, 'Project name is required'),
   client: z.string().min(1, 'Client name is required'),
+  address: z.string().optional(),
   startDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
     message: 'Invalid date',
   }),
@@ -54,11 +55,17 @@ export function EditProjectForm({ project, onProjectUpdated }: EditProjectFormPr
 
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
-    defaultValues: project,
+    defaultValues: {
+        ...project,
+        address: project.address || '',
+    },
   });
 
   useEffect(() => {
-    form.reset(project);
+    form.reset({
+        ...project,
+        address: project.address || '',
+    });
   }, [project, form]);
 
 
@@ -110,6 +117,19 @@ export function EditProjectForm({ project, onProjectUpdated }: EditProjectFormPr
                   <FormLabel>Client</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g., Acme Corporation" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="address"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Project Address</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., 123 Main St, Anytown" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

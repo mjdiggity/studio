@@ -15,11 +15,12 @@ import {
   HelpCircle,
   Clock,
   User,
+  Home,
+  FilePen
 } from 'lucide-react';
 import { ProgressClaimChart } from '@/components/charts/progress-claim-chart';
 import type { Project, Variation, RequestForInformation as Rfi, ExtensionOfTime as Eot } from '@/lib/types';
 import { useState, useEffect } from 'react';
-import { Separator } from '@/components/ui/separator';
 
 function StatListItem({
   label,
@@ -93,9 +94,13 @@ export default function ProjectContractPage() {
 
   const openRfis = rfis?.filter((r) => !r.answer).length ?? 0;
   const pendingEots = eots?.filter((e) => e.status === 'Pending').length ?? 0;
+  const pendingVos = variations?.filter((v) => v.status === 'Proposed').length ?? 0;
   
   const formatCurrency = (value: number) =>
-    `$${(value / 1000000).toFixed(2)}M`;
+    new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+    }).format(value);
 
 
   return (
@@ -110,19 +115,26 @@ export default function ProjectContractPage() {
               <div className="space-y-2">
                 <h3 className="px-3 text-sm font-semibold text-muted-foreground">Project Details</h3>
                  <StatListItem
-                label="Client"
-                value={project.client}
-                icon={<User className="h-5 w-5" />}
-                />
+                    label="Client"
+                    value={project.client}
+                    icon={<User className="h-5 w-5" />}
+                 />
+                 {project.address && (
+                    <StatListItem
+                        label="Address"
+                        value={project.address}
+                        icon={<Home className="h-5 w-5" />}
+                    />
+                 )}
                 <StatListItem
-                label="Start Date"
-                value={new Date(project.startDate).toLocaleDateString()}
-                icon={<Calendar className="h-5 w-5" />}
+                    label="Start Date"
+                    value={new Date(project.startDate).toLocaleDateString()}
+                    icon={<Calendar className="h-5 w-5" />}
                 />
                  <StatListItem
-                label="Completion Date"
-                value={new Date(project.finishDate).toLocaleDateString()}
-                icon={<Calendar className="h-5 w-5" />}
+                    label="Completion Date"
+                    value={new Date(project.finishDate).toLocaleDateString()}
+                    icon={<Calendar className="h-5 w-5" />}
                 />
               </div>
 
@@ -130,19 +142,19 @@ export default function ProjectContractPage() {
               <div className="space-y-2">
                  <h3 className="px-3 text-sm font-semibold text-muted-foreground">Financials</h3>
                  <StatListItem
-                label="Contract Total"
-                value={formatCurrency(project.contractTotal)}
-                icon={<FileText className="h-5 w-5" />}
+                    label="Contract Total"
+                    value={formatCurrency(project.contractTotal)}
+                    icon={<FileText className="h-5 w-5" />}
                 />
                 <StatListItem
-                label="Variations Total"
-                value={formatCurrency(variationsTotal)}
-                icon={<Plus className="h-5 w-5" />}
+                    label="Variations Total"
+                    value={formatCurrency(variationsTotal)}
+                    icon={<Plus className="h-5 w-5" />}
                 />
                 <StatListItem
-                label="Revised Total"
-                value={formatCurrency(project.contractTotal + variationsTotal)}
-                icon={<DollarSign className="h-5 w-5" />}
+                    label="Revised Total"
+                    value={formatCurrency(project.contractTotal + variationsTotal)}
+                    icon={<DollarSign className="h-5 w-5" />}
                 />
               </div>
 
@@ -150,14 +162,19 @@ export default function ProjectContractPage() {
               <div className="space-y-2">
                  <h3 className="px-3 text-sm font-semibold text-muted-foreground">Action Items</h3>
                  <StatListItem
-                label="Open RFIs"
-                value={openRfis.toString()}
-                icon={<HelpCircle className="h-5 w-5" />}
+                    label="Open RFIs"
+                    value={openRfis.toString()}
+                    icon={<HelpCircle className="h-5 w-5" />}
                 />
                 <StatListItem
-                label="Pending EOTs"
-                value={pendingEots.toString()}
-                icon={<Clock className="h-5 w-5" />}
+                    label="Pending EOTs"
+                    value={pendingEots.toString()}
+                    icon={<Clock className="h-5 w-5" />}
+                />
+                <StatListItem
+                    label="Pending VOs"
+                    value={pendingVos.toString()}
+                    icon={<FilePen className="h-5 w-5" />}
                 />
               </div>
             </div>
