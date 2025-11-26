@@ -21,7 +21,8 @@ const formatCurrency = (value: number) =>
     currency: 'USD',
   }).format(value);
 
-export function EditClaimForm({ claim, onSave }: EditClaimFormProps) {
+export function EditClaimForm({ claim: initialClaim, onSave }: EditClaimFormProps) {
+  const [claim, setClaim] = useState<Claim>(initialClaim);
   const { sovItems } = useSov(claim.projectId);
   const { toast } = useToast();
   const router = useRouter();
@@ -52,16 +53,18 @@ export function EditClaimForm({ claim, onSave }: EditClaimFormProps) {
     const sovItem = sovItems.find(s => s.id === sovId);
     if (!sovItem) return;
 
-    const thisPeriod = (sovItem.value * percentage) / 100;
-
     setClaimItems(prev => {
         const existingItemIndex = prev.findIndex(item => item.id === sovId);
         if (existingItemIndex > -1) {
             const newItems = [...prev];
-            newItems[existingItemIndex] = { ...newItems[existingItemIndex], thisPeriod, percentage };
+            const currentItem = newItems[existingItemIndex];
+            const thisPeriod = (sovItem.value * percentage) / 100 - currentItem.previous;
+            
+            newItems[existingItemIndex] = { ...currentItem, thisPeriod: Math.max(0, thisPeriod), percentage };
             return newItems;
         } else {
-            return [...prev, {
+            const thisPeriod = (sovItem.value * percentage) / 100;
+             return [...prev, {
                 id: sovId,
                 claimId: claim.id,
                 descriptionOfWork: sovItem.description,
@@ -79,11 +82,10 @@ export function EditClaimForm({ claim, onSave }: EditClaimFormProps) {
   const processedSovItems = useMemo(() => {
     return sovItems.map((sovItem) => {
       const claimItem = getClaimItem(sovItem.id);
-      // For this mock, we assume previous claims are zero. 
-      // A real implementation would fetch all previous approved claims and sum them up.
       const previousClaimed = claimItem.previous;
       
-      const thisPeriodValue = claimItem.thisPeriod || 0;
+      const totalCompletedFromPercentage = (sovItem.value * (claimItem.percentage || 0)) / 100;
+      const thisPeriodValue = Math.max(0, totalCompletedFromPercentage - previousClaimed);
       const totalCompleted = previousClaimed + thisPeriodValue;
       const balance = sovItem.value - totalCompleted;
 
@@ -109,7 +111,7 @@ export function EditClaimForm({ claim, onSave }: EditClaimFormProps) {
     }, { total: 0, previous: 0, thisPeriod: 0, totalCompleted: 0, balance: 0 });
   }, [processedSovItems]);
 
-  const handleSave = () => {
+  const handleSave = (newStatus: 'Draft' | 'Approved') => {
     const updatedClaimItems = processedSovItems.map(item => ({
         id: item.id,
         claimId: claim.id,
@@ -121,14 +123,16 @@ export function EditClaimForm({ claim, onSave }: EditClaimFormProps) {
         percentage: item.percentage,
         balance: item.balance
     }));
-    const updatedClaim = { ...claim, claimItems: updatedClaimItems };
+    const updatedClaim = { ...claim, claimItems: updatedClaimItems, status: newStatus };
     onSave(updatedClaim);
     toast({
-      title: 'Claim Saved',
-      description: 'Your progress claim has been saved as a draft.',
+      title: `Claim ${newStatus}`,
+      description: `Your progress claim has been successfully updated.`,
     });
     router.push(`/projects/${claim.projectId}/claims`);
   };
+
+  const isDraft = claim.status === 'Draft';
 
   return (
     <Card>
@@ -143,7 +147,7 @@ export function EditClaimForm({ claim, onSave }: EditClaimFormProps) {
                 <TableHead className="min-w-[300px]">Description of Work</TableHead>
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead className="text-right">Previous</TableHead>
-                <TableHead className="text-right w-[150px]">This Period (%)</TableHead>
+                <TableHead className="text-right w-[150px]">Total Comp. (%)</TableHead>
                 <TableHead className="text-right">This Period ($)</TableHead>
                 <TableHead className="text-right">Total Completed</TableHead>
                 <TableHead className="text-right">Balance</TableHead>
@@ -162,6 +166,7 @@ export function EditClaimForm({ claim, onSave }: EditClaimFormProps) {
                         value={item.percentage}
                         onChange={(e) => handlePercentageChange(item.id, e.target.value)}
                         className="h-8 pr-6 text-right"
+                        disabled={!isDraft}
                       />
                       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
                     </div>
@@ -186,7 +191,12 @@ export function EditClaimForm({ claim, onSave }: EditClaimFormProps) {
       </CardContent>
       <CardFooter className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => router.back()}>Cancel</Button>
-        <Button onClick={handleSave}>Save Claim</Button>
+        {isDraft && (
+            <>
+                <Button onClick={() => handleSave('Draft')}>Save Draft</Button>
+                <Button onClick={() => handleSave('Approved')}>Approve Claim</Button>
+            </>
+        )}
       </CardFooter>
     </Card>
   );

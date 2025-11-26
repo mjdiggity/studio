@@ -21,7 +21,7 @@ import { useParams } from 'next/navigation';
 import { PlusCircle, Settings, Download, Edit } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim, ClaimItem } from '@/lib/types';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { AddClaimForm } from '@/components/claims/add-claim-form';
 import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
 
@@ -70,6 +70,10 @@ export default function ProjectClaimsPage() {
     setProjectClaims(prevClaims => [...prevClaims, newClaim]);
     return newClaim;
   };
+  
+  const hasDraftClaim = useMemo(() => {
+    return projectClaims.some(claim => claim.status === 'Draft');
+  }, [projectClaims]);
 
 
   if (isLoading) {
@@ -96,8 +100,8 @@ export default function ProjectClaimsPage() {
                 SOV Settings
               </Button>
           </SovSettingsDialog>
-          <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId}>
-            <Button>
+          <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim}>
+            <Button disabled={hasDraftClaim}>
               <PlusCircle className="mr-2 h-4 w-4" />
               New Claim
             </Button>
@@ -148,17 +152,13 @@ export default function ProjectClaimsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    {claim.status === 'Draft' ? (
+                    
                         <Link href={`/projects/${projectId}/claims/${claim.id}`}>
                             <Button variant="ghost" size="icon">
-                                <Edit className="h-4 w-4" />
+                                {claim.status === 'Draft' ? <Edit className="h-4 w-4" /> : <Download className="h-4 w-4" />}
                             </Button>
                         </Link>
-                    ) : (
-                        <Button variant="ghost" size="icon">
-                            <Download className="h-4 w-4" />
-                        </Button>
-                    )}
+                    
                   </TableCell>
                 </TableRow>
               );
@@ -171,8 +171,8 @@ export default function ProjectClaimsPage() {
             <p className="mb-4 mt-2 text-sm text-muted-foreground">
               Get started by creating your first progress claim.
             </p>
-            <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId}>
-              <Button>
+            <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim}>
+              <Button disabled={hasDraftClaim}>
                 <PlusCircle className="mr-2 h-4 w-4" /> New Claim
               </Button>
             </AddClaimForm>

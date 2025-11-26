@@ -46,9 +46,10 @@ type AddClaimFormProps = {
   children: React.ReactNode;
   onClaimAdded: (claim: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems'>) => Claim;
   projectId: string;
+  isDisabled?: boolean;
 };
 
-export function AddClaimForm({ children, onClaimAdded, projectId }: AddClaimFormProps) {
+export function AddClaimForm({ children, onClaimAdded, projectId, isDisabled }: AddClaimFormProps) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
@@ -64,6 +65,14 @@ export function AddClaimForm({ children, onClaimAdded, projectId }: AddClaimForm
   });
 
   const onSubmit = (values: ClaimFormValues) => {
+    if (isDisabled) {
+        toast({
+            variant: "destructive",
+            title: "Cannot Create Claim",
+            description: "A draft claim already exists. Please approve or delete the existing draft first.",
+        });
+        return;
+    }
     const newClaim = onClaimAdded(values);
 
     toast({
