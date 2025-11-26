@@ -2,7 +2,6 @@
 
 import { Button } from '@/components/ui/button';
 import { StatCard } from '@/components/dashboard/stat-card';
-import { ProjectCard } from '@/components/dashboard/project-card';
 import { PageHeader } from '@/components/layout/page-header';
 import { DollarSign, HardHat, PlusCircle, Building } from 'lucide-react';
 import Link from 'next/link';
@@ -10,6 +9,8 @@ import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebas
 import { collection } from 'firebase/firestore';
 import type { Project } from '@/lib/types';
 import { AddProjectForm } from '@/components/projects/add-project-form';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import Image from 'next/image';
 
 export default function DashboardPage() {
   const firestore = useFirestore();
@@ -88,8 +89,30 @@ export default function DashboardPage() {
         {projects && projects.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {projects.map((project) => (
-              <Link href={`/projects/${project.id}`} key={project.id} className="block h-full hover:cursor-pointer">
-                <ProjectCard project={project} />
+              <Link href={`/projects/${project.id}`} key={project.id} className="block h-full">
+                 <Card className="overflow-hidden transition-all hover:shadow-md h-full">
+                    <CardHeader className="p-0">
+                      <div className="relative h-48 w-full">
+                        <Image
+                          src={project.logoUrl || `https://picsum.photos/seed/${project.id}/600/400`}
+                          alt={project.name}
+                          fill
+                          className="object-cover"
+                          data-ai-hint={'construction building'}
+                        />
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-4">
+                      <CardTitle className="mb-2 text-xl">{project.name}</CardTitle>
+                      <p className="mb-4 text-sm text-muted-foreground">{project.client}</p>
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span className="font-medium">Value:</span>
+                          <span>{`$${(project.contractTotal / 1000000).toFixed(2)}M`}</span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
               </Link>
             ))}
           </div>
