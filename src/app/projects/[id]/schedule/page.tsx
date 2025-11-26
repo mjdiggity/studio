@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Card,
   CardContent,
@@ -7,18 +9,34 @@ import {
 import { Button } from '@/components/ui/button';
 import { GanttChart } from '@/components/charts/gantt-chart';
 import { Upload } from 'lucide-react';
-import { scheduleTasks, projects } from '@/lib/data';
+import { useDoc, useCollection, useFirestore } from '@/firebase';
+import { doc, collection } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
+import type { Project, ScheduleItem } from '@/lib/types';
+import { useMemo } from 'react';
 
 export default function ProjectSchedulePage({
   params,
 }: {
   params: { id: string };
 }) {
-    const project = projects.find((p) => p.id === params.id);
-    if (!project) notFound();
+  const firestore = useFirestore();
+  const companyId = 'acme-inc'; // Static companyId
+  const projectId = params.id;
 
-    const tasks = scheduleTasks.filter(t => t.projectId === params.id);
+  const projectRef = useMemo(() => doc(firestore, 'companies', companyId, 'projects', projectId), [firestore, companyId, projectId]);
+  const scheduleQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'scheduleItems'), [firestore, companyId, projectId]);
+
+  const { data: project, isLoading: projectLoading } = useDoc<Project>(projectRef);
+  const { data: tasks, isLoading: tasksLoading } = useCollection<ScheduleItem>(scheduleQuery);
+
+  if (projectLoading || tasksLoading) {
+    return <div>Loading schedule...</div>;
+  }
+
+  if (!project) {
+    notFound();
+  }
 
   return (
     <Card>
@@ -30,7 +48,11 @@ export default function ProjectSchedulePage({
         </Button>
       </CardHeader>
       <CardContent>
-        <GanttChart tasks={tasks} projectStartDate={project.startDate} projectFinishDate={project.finishDate} />
+        <GanttChart
+          tasks={tasks || []}
+          projectStartDate={project.startDate}
+          projectFinishDate={project.finishDate}
+        />
       </CardContent>
     </Card>
   );

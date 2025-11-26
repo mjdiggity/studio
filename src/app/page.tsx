@@ -1,24 +1,85 @@
+'use client';
+
 import { Button } from '@/components/ui/button';
 import { StatCard } from '@/components/dashboard/stat-card';
 import { ProjectCard } from '@/components/dashboard/project-card';
 import { PageHeader } from '@/components/layout/page-header';
-import { projects, claims } from '@/lib/data';
-import { DollarSign, HardHat, PlusCircle } from 'lucide-react';
+import { DollarSign, HardHat, PlusCircle, Building } from 'lucide-react';
 import Link from 'next/link';
+import { useCollection, useFirestore, useUser } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { Project, Claim, ClaimItem } from '@/lib/types';
+import { useMemo } from 'react';
 
 export default function DashboardPage() {
-  const totalProjects = projects.length;
-  const totalValue = projects.reduce(
-    (sum, project) => sum + project.contractTotal,
-    0
-  );
-  const totalClaimed = claims.reduce((sum, claim) => {
-    const claimTotal = claim.items.reduce(
-      (itemSum, item) => itemSum + item.thisPeriod,
-      0
+  const firestore = useFirestore();
+  const { user } = useUser();
+
+  // TODO: This assumes one company for now. This should be dynamic.
+  const companyId = 'acme-inc';
+
+  const projectsQuery = useMemo(() => {
+    if (!firestore || !companyId) return null;
+    return collection(firestore, 'companies', companyId, 'projects');
+  }, [firestore, companyId]);
+
+  const {
+    data: projects,
+    isLoading: isLoadingProjects,
+  } = useCollection<Project>(projectsQuery);
+
+  const claimsQuery = useMemo(() => {
+    if (!firestore || !companyId) return null;
+    // This is a collection group query to get all claims across all projects for a company
+    // This is not ideal for performance, but good for a quick dashboard.
+    // A better approach would be to have a separate aggregated collection.
+    // The collectionGroup query requires an index.
+    return collection(firestore, `companies/${companyId}/projects/p1/claims`);
+  }, [firestore, companyId]);
+
+  const {
+    data: claims,
+    isLoading: isLoadingClaims,
+  } = useCollection<Claim>(claimsQuery);
+
+  const totalProjects = projects?.length ?? 0;
+  const totalValue =
+    projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
+
+  const totalClaimed =
+    claims?.reduce((sum, claim) => {
+      const claimItems = (claim as any).items as ClaimItem[] | undefined;
+      if (!claimItems) return sum;
+      const claimTotal = claimItems.reduce(
+        (itemSum, item) => itemSum + item.thisPeriod,
+        0
+      );
+      return sum + claimTotal;
+    }, 0) ?? 0;
+
+  if (isLoadingProjects || isLoadingClaims) {
+    return <div>Loading...</div>;
+  }
+  
+  if (!user) {
+    return (
+      <div className="flex h-[80vh] flex-col items-center justify-center gap-4 text-center">
+        <Building className="h-16 w-16 text-muted-foreground" />
+        <h1 className="text-2xl font-bold">Welcome to EDIFICE</h1>
+        <p className="max-w-md text-muted-foreground">
+          Please sign in to manage your construction projects. This is a demo app, you can sign in with a test account.
+        </p>
+        <div className="flex gap-2">
+            <Link href="/login">
+                <Button>Login</Button>
+            </Link>
+            <Link href="/signup">
+                <Button variant="outline">Sign Up</Button>
+            </Link>
+        </div>
+      </div>
     );
-    return sum + claimTotal;
-  }, 0);
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -49,7 +110,7 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4">
         <h2 className="text-2xl font-bold tracking-tight">Active Projects</h2>
         <div className="grid gap-6 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-          {projects.map((project) => (
+          {projects && projects.map((project) => (
             <Link href={`/projects/${project.id}`} key={project.id}>
               <ProjectCard project={project} />
             </Link>

@@ -5,65 +5,72 @@ export interface Project {
   startDate: string;
   finishDate: string;
   contractTotal: number;
-  imageUrl: string;
-  imageHint: string;
+  logoUrl?: string;
+  companyId: string;
+  variationsTotal?: number;
 }
 
 export interface Variation {
   id: string;
   projectId: string;
-  vo: string;
+  voNo: string;
   description: string;
   value: number;
   eotDays: number;
   status: 'Proposed' | 'Approved' | 'Rejected';
-  attachment?: string;
+  attachmentUrl?: string;
 }
 
 export interface Claim {
   id: string;
   projectId: string;
   claimNo: number;
-  periodFrom: string;
-  periodTo: string;
+  claimPeriodFrom: string;
+  claimPeriodTo: string;
   claimDate: string;
   status: 'Draft' | 'Approved';
-  items: ClaimItem[];
-  retention: number;
+  claimItems: ClaimItem[];
+  retentionHeld: number;
 }
 
 export interface ClaimItem {
-  description: string;
+  id: string;
+  claimId: string;
+  descriptionOfWork: string;
   total: number;
   previous: number;
   thisPeriod: number;
+  totalCompleted: number;
+  percentage?: number;
+  balance?: number;
 }
 
-export interface Rfi {
+export interface RequestForInformation {
   id: string;
   projectId: string;
-  rfiNo: string;
-  date: string;
-  question: string;
-  status: 'Open' | 'Closed';
-  response?: string;
+  subject: string;
+  details: string;
+  dateRequested: string;
+  dateDue: string;
+  dateAnswered?: string;
+  answer?: string;
 }
 
-export interface Eot {
+export interface ExtensionOfTime {
   id: string;
   projectId: string;
-  eotNo: string;
-  date: string;
-  description: string;
-  daysClaimed: number;
+  reason: string;
+  daysRequested: number;
+  dateRequested: string;
+  daysApproved?: number;
   status: 'Pending' | 'Approved' | 'Rejected';
 }
 
-export interface ScheduleTask {
+export interface ScheduleItem {
   id: string;
   projectId: string;
   name: string;
   startDate: string;
   finishDate: string;
-  completed: number;
+  percentageComplete: number;
 }

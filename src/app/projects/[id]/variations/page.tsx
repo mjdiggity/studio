@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Card,
   CardContent,
@@ -14,17 +16,30 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { variations } from '@/lib/data';
+import { useCollection, useFirestore } from '@/firebase';
+import { collection } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import { PlusCircle, Edit, Paperclip } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { Variation } from '@/lib/types';
+import { useMemo } from 'react';
 
 export default function ProjectVariationsPage({
   params,
 }: {
   params: { id: string };
 }) {
-  const projectVariations = variations.filter((v) => v.projectId === params.id);
+  const firestore = useFirestore();
+  const companyId = 'acme-inc'; // Static companyId
+  const projectId = params.id;
+
+  const variationsQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'variations'), [firestore, companyId, projectId]);
+  const { data: projectVariations, isLoading } = useCollection<Variation>(variationsQuery);
+
+  if (isLoading) {
+    return <div>Loading variations...</div>;
+  }
+
   if (!projectVariations) {
     notFound();
   }
@@ -36,7 +51,7 @@ export default function ProjectVariationsPage({
       minimumFractionDigits: 2,
     }).format(value);
   };
-  
+
   const getStatusClass = (status: 'Proposed' | 'Approved' | 'Rejected') => {
     switch (status) {
       case 'Approved':
@@ -46,7 +61,7 @@ export default function ProjectVariationsPage({
       case 'Proposed':
         return 'bg-blue-600';
     }
-  }
+  };
 
   return (
     <Card>
@@ -72,18 +87,26 @@ export default function ProjectVariationsPage({
           <TableBody>
             {projectVariations.map((v) => (
               <TableRow key={v.id}>
-                <TableCell className="font-medium">{v.vo}</TableCell>
+                <TableCell className="font-medium">{v.voNo}</TableCell>
                 <TableCell>{v.description}</TableCell>
                 <TableCell className="text-right">
                   {formatCurrency(v.value)}
                 </TableCell>
                 <TableCell className="text-center">{v.eotDays}</TableCell>
                 <TableCell>
-                  <Badge className={cn(getStatusClass(v.status))}>{v.status}</Badge>
+                  <Badge className={cn(getStatusClass(v.status))}>
+                    {v.status}
+                  </Badge>
                 </TableCell>
                 <TableCell className="text-right">
-                    {v.attachment && <Button variant="ghost" size="icon"><Paperclip className="h-4 w-4" /></Button>}
-                    <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
+                  {v.attachmentUrl && (
+                    <Button variant="ghost" size="icon">
+                      <Paperclip className="h-4 w-4" />
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="icon">
+                    <Edit className="h-4 w-4" />
+                  </Button>
                 </TableCell>
               </TableRow>
             ))}

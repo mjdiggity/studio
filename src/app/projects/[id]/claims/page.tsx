@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Card,
   CardContent,
@@ -14,17 +16,30 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { claims } from '@/lib/data';
+import { useCollection, useFirestore } from '@/firebase';
+import { collection } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
 import { PlusCircle, Settings, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { Claim } from '@/lib/types';
+import { useMemo } from 'react';
 
 export default function ProjectClaimsPage({
   params,
 }: {
   params: { id: string };
 }) {
-  const projectClaims = claims.filter((c) => c.projectId === params.id);
+  const firestore = useFirestore();
+  const companyId = 'acme-inc'; // Static companyId
+  const projectId = params.id;
+
+  const claimsQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'claims'), [firestore, companyId, projectId]);
+  const { data: projectClaims, isLoading } = useCollection<Claim>(claimsQuery);
+
+  if (isLoading) {
+    return <div>Loading claims...</div>;
+  }
+
   if (!projectClaims) {
     notFound();
   }
@@ -66,14 +81,18 @@ export default function ProjectClaimsPage({
           </TableHeader>
           <TableBody>
             {projectClaims.map((claim) => {
-              const totalClaimed = claim.items.reduce(
+              const totalClaimed = (claim.claimItems || []).reduce(
                 (sum, item) => sum + item.thisPeriod,
                 0
               );
               return (
                 <TableRow key={claim.id}>
                   <TableCell className="font-medium">{claim.claimNo}</TableCell>
-                  <TableCell>{`${new Date(claim.periodFrom).toLocaleDateString()} - ${new Date(claim.periodTo).toLocaleDateString()}`}</TableCell>
+                  <TableCell>{`${new Date(
+                    claim.claimPeriodFrom
+                  ).toLocaleDateString()} - ${new Date(
+                    claim.claimPeriodTo
+                  ).toLocaleDateString()}`}</TableCell>
                   <TableCell>
                     {new Date(claim.claimDate).toLocaleDateString()}
                   </TableCell>
@@ -85,7 +104,7 @@ export default function ProjectClaimsPage({
                       variant={
                         claim.status === 'Approved' ? 'default' : 'secondary'
                       }
-                      className={cn(claim.status === 'Approved' && "bg-green-600")}
+                      className={cn(claim.status === 'Approved' && 'bg-green-600')}
                     >
                       {claim.status}
                     </Badge>

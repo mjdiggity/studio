@@ -1,16 +1,41 @@
 'use client';
 
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { claims, projects } from '@/lib/data';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from 'recharts';
+import { useDoc, useCollection, useFirestore } from '@/firebase';
+import { doc, collection } from 'firebase/firestore';
+import type { Project, Claim, ClaimItem } from '@/lib/types';
+import { useMemo } from 'react';
 
 export function ProgressClaimChart({ projectId }: { projectId: string }) {
-  const project = projects.find((p) => p.id === projectId);
-  const projectClaims = claims.filter((c) => c.projectId === projectId && c.status === 'Approved');
-  
-  if (!project) return null;
+  const firestore = useFirestore();
+  const companyId = 'acme-inc'; // Static companyId
 
-  const totalClaimed = projectClaims.reduce((acc, claim) => {
-    return acc + claim.items.reduce((itemAcc, item) => itemAcc + item.thisPeriod, 0);
+  const projectRef = useMemo(() => doc(firestore, 'companies', companyId, 'projects', projectId), [firestore, companyId, projectId]);
+  const claimsQuery = useMemo(() => collection(firestore, 'companies', companyId, 'projects', projectId, 'claims'), [firestore, companyId, projectId]);
+
+  const { data: project, isLoading: projectLoading } = useDoc<Project>(projectRef);
+  const { data: projectClaims, isLoading: claimsLoading } = useCollection<Claim>(claimsQuery);
+
+  if (projectLoading || claimsLoading || !project) return null;
+
+  const approvedClaims = projectClaims?.filter(c => c.status === 'Approved') || [];
+
+  const totalClaimed = approvedClaims.reduce((acc, claim) => {
+    const claimItems = (claim as any).claimItems as ClaimItem[] | undefined;
+    if (!claimItems) return acc;
+    return (
+      acc +
+      claimItems.reduce((itemAcc, item) => itemAcc + item.thisPeriod, 0)
+    );
   }, 0);
 
   const balance = project.contractTotal - totalClaimed;
@@ -28,10 +53,10 @@ export function ProgressClaimChart({ projectId }: { projectId: string }) {
       return `$${(value / 1000000).toFixed(2)}M`;
     }
     if (value >= 1000) {
-        return `$${(value / 1000).toFixed(0)}K`;
+      return `$${(value / 1000).toFixed(0)}K`;
     }
     return `$${value}`;
-  }
+  };
 
   return (
     <div className="h-[150px] w-full">
@@ -51,13 +76,31 @@ export function ProgressClaimChart({ projectId }: { projectId: string }) {
           <XAxis type="number" hide domain={[0, 1]} />
           <YAxis type="category" dataKey="name" hide />
           <Tooltip
-            formatter={(value: number, name: string) => [`${formatCurrency(value)} (${(value / project.contractTotal * 100).toFixed(1)}%)`, name]}
+            formatter={(value: number, name: string) => [
+              `${formatCurrency(value)} (${(
+                (value / project.contractTotal) *
+                100
+              ).toFixed(1)}%)`,
+              name,
+            ]}
           />
           <Legend
-            formatter={(value) => <span className="capitalize text-muted-foreground">{value}</span>}
+            formatter={(value) => (
+              <span className="capitalize text-muted-foreground">{value}</span>
+            )}
           />
-          <Bar dataKey="claimed" stackId="a" fill="var(--color-chart-1)" name="Total Claimed" />
-          <Bar dataKey="balance" stackId="a" fill="var(--color-chart-5)" name="Balance" />
+          <Bar
+            dataKey="claimed"
+            stackId="a"
+            fill="var(--color-chart-1)"
+            name="Total Claimed"
+          />
+          <Bar
+            dataKey="balance"
+            stackId="a"
+            fill="var(--color-chart-5)"
+            name="Balance"
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>

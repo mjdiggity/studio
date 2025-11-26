@@ -1,7 +1,12 @@
+'use client';
+
 import { ProjectHeader } from '@/components/projects/project-header';
 import { ProjectNav } from '@/components/projects/project-nav';
-import { projects } from '@/lib/data';
+import { useDoc, useFirestore } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import { notFound } from 'next/navigation';
+import type { Project } from '@/lib/types';
+import { useMemo } from 'react';
 
 export default function ProjectLayout({
   children,
@@ -10,7 +15,20 @@ export default function ProjectLayout({
   children: React.ReactNode;
   params: { id: string };
 }) {
-  const project = projects.find((p) => p.id === params.id);
+  const firestore = useFirestore();
+  // TODO: This assumes one company for now. This should be dynamic.
+  const companyId = 'acme-inc';
+
+  const projectRef = useMemo(() => {
+    if (!firestore || !companyId || !params.id) return null;
+    return doc(firestore, 'companies', companyId, 'projects', params.id);
+  }, [firestore, companyId, params.id]);
+
+  const { data: project, isLoading } = useDoc<Project>(projectRef);
+
+  if (isLoading) {
+    return <div>Loading project...</div>;
+  }
 
   if (!project) {
     notFound();
