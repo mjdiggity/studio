@@ -17,11 +17,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useParams } from 'next/navigation';
-import { PlusCircle, Edit, Paperclip } from 'lucide-react';
+import { Edit, Paperclip } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Variation } from '@/lib/types';
-import { useEffect, useState } from 'react';
-
+import { useEffect, useState, useMemo } from 'react';
+import { AddVariationForm } from '@/components/variations/add-variation-form';
 
 const mockVariations: Variation[] = [
     { id: 'v1', projectId: 'project-1', voNo: 'VO1', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
@@ -37,26 +37,44 @@ export default function ProjectVariationsPage() {
   const [isLoading, setIsLoading] = useState(true);
   
   useEffect(() => {
-    setProjectVariations(mockVariations.filter(v => v.projectId === projectId));
+    // In a real app, you would fetch this data.
+    // For this mock setup, we'll use localStorage to persist changes across reloads.
+    const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
+    const allVariations = savedVariationsRaw
+      ? JSON.parse(savedVariationsRaw)
+      : mockVariations.filter(v => v.projectId === projectId);
+    
+    setProjectVariations(allVariations);
     setIsLoading(false);
   }, [projectId]);
+
+  useEffect(() => {
+    if (!isLoading) {
+        localStorage.setItem(`variations_${projectId}`, JSON.stringify(projectVariations));
+    }
+  }, [projectVariations, projectId, isLoading]);
+
+
+  const handleAddVariation = (newVariationData: Omit<Variation, 'id' | 'projectId'>) => {
+    const newVariation: Variation = {
+        ...newVariationData,
+        id: `v-${Date.now()}`,
+        projectId: projectId,
+    };
+    setProjectVariations(prev => [...prev, newVariation]);
+  };
+
+  const nextVoNo = useMemo(() => {
+    const lastVoNum = projectVariations
+      .map(v => parseInt(v.voNo.replace('VO', ''), 10))
+      .filter(n => !isNaN(n))
+      .reduce((max, num) => Math.max(max, num), 0);
+    return `VO${lastVoNum + 1}`;
+  }, [projectVariations]);
 
 
   if (isLoading) {
     return <div>Loading variations...</div>;
-  }
-
-  if (!projectVariations || projectVariations.length === 0) {
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Variations</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p>No variations found for this project.</p>
-            </CardContent>
-        </Card>
-    );
   }
 
   const formatCurrency = (value: number) => {
@@ -82,12 +100,10 @@ export default function ProjectVariationsPage() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Variations</CardTitle>
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Variation
-        </Button>
+        <AddVariationForm onVariationAdded={handleAddVariation} nextVoNo={nextVoNo} />
       </CardHeader>
       <CardContent>
+       {projectVariations && projectVariations.length > 0 ? (
         <Table>
           <TableHeader>
             <TableRow>
@@ -127,6 +143,15 @@ export default function ProjectVariationsPage() {
             ))}
           </TableBody>
         </Table>
+         ) : (
+            <div className="flex flex-col items-center justify-center rounded-md border border-dashed p-12 text-center">
+                <h3 className="mt-4 text-lg font-semibold">No Variations Found</h3>
+                <p className="mb-4 mt-2 text-sm text-muted-foreground">
+                Get started by adding your first project variation.
+                </p>
+                <AddVariationForm onVariationAdded={handleAddVariation} nextVoNo={nextVoNo} />
+            </div>
+        )}
       </CardContent>
     </Card>
   );
