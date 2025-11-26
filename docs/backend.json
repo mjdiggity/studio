@@ -1,0 +1,571 @@
+{
+  "entities": {
+    "Company": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Company",
+      "type": "object",
+      "description": "Represents a construction company.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the company."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the company."
+        },
+        "logoUrl": {
+          "type": "string",
+          "description": "URL to the company logo.",
+          "format": "uri"
+        },
+        "settings": {
+          "type": "string",
+          "description": "JSON object containing company settings.",
+          "format": "json-string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "Project": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Project",
+      "type": "object",
+      "description": "Represents a construction project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the project."
+        },
+        "companyId": {
+          "type": "string",
+          "description": "Reference to Company. (Relationship: Company 1:N Project)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the project."
+        },
+        "client": {
+          "type": "string",
+          "description": "Name of the client for the project."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Start date of the project.",
+          "format": "date-time"
+        },
+        "finishDate": {
+          "type": "string",
+          "description": "Finish date of the project.",
+          "format": "date-time"
+        },
+        "contractTotal": {
+          "type": "number",
+          "description": "Total value of the contract."
+        },
+        "variationsTotal": {
+          "type": "number",
+          "description": "Total value of variations to the contract."
+        }
+      },
+      "required": [
+        "id",
+        "companyId",
+        "name",
+        "client",
+        "startDate",
+        "finishDate",
+        "contractTotal"
+      ]
+    },
+    "Claim": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Claim",
+      "type": "object",
+      "description": "Represents a progress claim for a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the claim."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Claim)"
+        },
+        "claimNo": {
+          "type": "string",
+          "description": "Claim number."
+        },
+        "claimPeriodFrom": {
+          "type": "string",
+          "description": "Claim period start date.",
+          "format": "date-time"
+        },
+        "claimPeriodTo": {
+          "type": "string",
+          "description": "Claim period end date.",
+          "format": "date-time"
+        },
+        "claimDate": {
+          "type": "string",
+          "description": "Date the claim was submitted.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the claim (e.g., Draft, Approved)."
+        },
+        "retentionHeld": {
+          "type": "number",
+          "description": "Retention amount held for the claim."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "claimNo",
+        "claimPeriodFrom",
+        "claimPeriodTo",
+        "claimDate",
+        "status"
+      ]
+    },
+    "ClaimItem": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ClaimItem",
+      "type": "object",
+      "description": "Represents an item within a claim.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the claim item."
+        },
+        "claimId": {
+          "type": "string",
+          "description": "Reference to Claim. (Relationship: Claim 1:N ClaimItem)"
+        },
+        "descriptionOfWork": {
+          "type": "string",
+          "description": "Description of the work performed."
+        },
+        "total": {
+          "type": "number",
+          "description": "Total value of the work item."
+        },
+        "previous": {
+          "type": "number",
+          "description": "Value claimed in previous claims."
+        },
+        "thisPeriod": {
+          "type": "number",
+          "description": "Value claimed for this period."
+        },
+        "totalCompleted": {
+          "type": "number",
+          "description": "Total value completed to date."
+        },
+        "percentage": {
+          "type": "number",
+          "description": "Percentage of work completed."
+        },
+        "balance": {
+          "type": "number",
+          "description": "Remaining balance for the work item."
+        }
+      },
+      "required": [
+        "id",
+        "claimId",
+        "descriptionOfWork",
+        "total",
+        "previous",
+        "thisPeriod",
+        "totalCompleted"
+      ]
+    },
+    "Variation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Variation",
+      "type": "object",
+      "description": "Represents a variation to the contract.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the variation."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Variation)"
+        },
+        "voNo": {
+          "type": "string",
+          "description": "Variation order number (e.g., V1, V2)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the variation."
+        },
+        "value": {
+          "type": "number",
+          "description": "Value of the variation."
+        },
+        "eotDays": {
+          "type": "number",
+          "description": "Extension of time days associated with the variation."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the variation (e.g., Proposed, Approved, Rejected)."
+        },
+        "attachmentUrl": {
+          "type": "string",
+          "description": "URL to the variation document attachment.",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "voNo",
+        "description",
+        "value",
+        "status"
+      ]
+    },
+    "RequestForInformation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "RequestForInformation",
+      "type": "object",
+      "description": "Represents a request for information (RFI).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the RFI."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N RequestForInformation)"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject of the RFI."
+        },
+        "details": {
+          "type": "string",
+          "description": "Details of the RFI."
+        },
+        "dateRequested": {
+          "type": "string",
+          "description": "Date the RFI was requested.",
+          "format": "date-time"
+        },
+        "dateDue": {
+          "type": "string",
+          "description": "Due date for the RFI response.",
+          "format": "date-time"
+        },
+        "dateAnswered": {
+          "type": "string",
+          "description": "Date the RFI was answered.",
+          "format": "date-time"
+        },
+        "answer": {
+          "type": "string",
+          "description": "Answer to the RFI."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "subject",
+        "details",
+        "dateRequested",
+        "dateDue"
+      ]
+    },
+    "ExtensionOfTime": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ExtensionOfTime",
+      "type": "object",
+      "description": "Represents an extension of time (EOT) request.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the EOT."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N ExtensionOfTime)"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Reason for the EOT request."
+        },
+        "daysRequested": {
+          "type": "number",
+          "description": "Number of days requested for the extension."
+        },
+        "dateRequested": {
+          "type": "string",
+          "description": "Date the EOT was requested.",
+          "format": "date-time"
+        },
+        "daysApproved": {
+          "type": "number",
+          "description": "Number of days approved for the extension."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the EOT request (e.g., Pending, Approved, Rejected)."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "reason",
+        "daysRequested",
+        "dateRequested"
+      ]
+    },
+    "ScheduleItem": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ScheduleItem",
+      "type": "object",
+      "description": "Represents an item in the construction schedule.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the schedule item."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N ScheduleItem)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the schedule item."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Start date of the schedule item.",
+          "format": "date-time"
+        },
+        "finishDate": {
+          "type": "string",
+          "description": "Finish date of the schedule item.",
+          "format": "date-time"
+        },
+        "percentageComplete": {
+          "type": "number",
+          "description": "Percentage of the schedule item that is complete."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "name",
+        "startDate",
+        "finishDate",
+        "percentageComplete"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/companies/{companyId}",
+        "definition": {
+          "entityName": "Company",
+          "schema": {
+            "$ref": "#/backend/entities/Company"
+          },
+          "description": "Stores company profiles.  Authentication is required. Only the creating user has edit access.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/companies/{companyId}/projects/{projectId}",
+        "definition": {
+          "entityName": "Project",
+          "schema": {
+            "$ref": "#/backend/entities/Project"
+          },
+          "description": "Stores project data, nested under the company. Includes denormalized `companyId` for authorization independence.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/companies/{companyId}/projects/{projectId}/claims/{claimId}",
+        "definition": {
+          "entityName": "Claim",
+          "schema": {
+            "$ref": "#/backend/entities/Claim"
+          },
+          "description": "Stores claim data, nested under the project. Includes denormalized `companyId` and `projectId` for authorization independence.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            },
+            {
+              "name": "claimId",
+              "description": "The unique identifier for the claim."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/companies/{companyId}/projects/{projectId}/claims/{claimId}/claimItems/{claimItemId}",
+        "definition": {
+          "entityName": "ClaimItem",
+          "schema": {
+            "$ref": "#/backend/entities/ClaimItem"
+          },
+          "description": "Stores claim item data, nested under the claim. Includes denormalized `companyId`, `projectId`, and `claimId` for authorization independence.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            },
+            {
+              "name": "claimId",
+              "description": "The unique identifier for the claim."
+            },
+            {
+              "name": "claimItemId",
+              "description": "The unique identifier for the claim item."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/companies/{companyId}/projects/{projectId}/variations/{variationId}",
+        "definition": {
+          "entityName": "Variation",
+          "schema": {
+            "$ref": "#/backend/entities/Variation"
+          },
+          "description": "Stores variation data, nested under the project. Includes denormalized `companyId` and `projectId` for authorization independence.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            },
+            {
+              "name": "variationId",
+              "description": "The unique identifier for the variation."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/companies/{companyId}/projects/{projectId}/requestsForInformation/{rfiId}",
+        "definition": {
+          "entityName": "RequestForInformation",
+          "schema": {
+            "$ref": "#/backend/entities/RequestForInformation"
+          },
+          "description": "Stores request for information (RFI) data, nested under the project. Includes denormalized `companyId` and `projectId` for authorization independence.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            },
+            {
+              "name": "rfiId",
+              "description": "The unique identifier for the request for information (RFI)."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/companies/{companyId}/projects/{projectId}/extensionsOfTime/{eotId}",
+        "definition": {
+          "entityName": "ExtensionOfTime",
+          "schema": {
+            "$ref": "#/backend/entities/ExtensionOfTime"
+          },
+          "description": "Stores extension of time (EOT) data, nested under the project. Includes denormalized `companyId` and `projectId` for authorization independence.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            },
+            {
+              "name": "eotId",
+              "description": "The unique identifier for the extension of time (EOT)."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/companies/{companyId}/projects/{projectId}/scheduleItems/{scheduleItemId}",
+        "definition": {
+          "entityName": "ScheduleItem",
+          "schema": {
+            "$ref": "#/backend/entities/ScheduleItem"
+          },
+          "description": "Stores schedule item data, nested under the project. Includes denormalized `companyId` and `projectId` for authorization independence.",
+          "params": [
+            {
+              "name": "companyId",
+              "description": "The unique identifier for the company."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            },
+            {
+              "name": "scheduleItemId",
+              "description": "The unique identifier for the schedule item."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and easily debuggable, following the principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters).  Authorization Independence is achieved by denormalizing authorization data (specifically, companyId on Project, Claim, ClaimItem, Variation, RequestForInformation, ExtensionOfTime, and ScheduleItem) to avoid `get()` calls in security rules. Structural Segregation is used to group data with similar access requirements, placing user-owned data in hierarchical paths. Access Modeling standardizes authorization using path-based ownership for user-owned data. This design avoids relying on custom claims, using only `request.auth.uid` for authentication and roles stored directly in the database. The design ensures that list operations can be secured effectively by ensuring that all documents in a collection have the same security posture. This approach facilitates a clear and predictable security model, enhancing debuggability and maintainability.\n\nSpecifically:\n- Company is at the top level.\n- Projects are stored under their respective Company.\n- Claims, ClaimItems, Variations, RequestForInformation, ExtensionOfTime and ScheduleItems are stored under their respective Project."
+  }
+}

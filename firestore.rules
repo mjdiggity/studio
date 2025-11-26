@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * Core Philosophy: This ruleset enforces a company-centric, collaborative security model.
+     * All data is organized under a parent `/companies/{companyId}` document. A user's ability
+     * to read or write data is determined by their membership within that specific company.
+     *
+     * Data Structure: The Firestore database uses a hierarchical structure. All data entities,
+     * such as Projects, Claims, and Variations, are nested as subcollections under the
+     * top-level `/companies/{companyId}` collection. This structure naturally groups all
+     * related data for a single company, simplifying security rules.
+     *
+     * Key Security Decisions:
+     * - Access is NOT user-based but company-based. A user must be a member of a company
+     *   to access any of its data.
+     * - Company membership and roles (e.g., 'owner', 'member') are expected to be stored in
+     *   a `members` map directly on each `/companies/{companyId}` document. This is a
+     *   critical denormalization for authorization.
+     * - Only users with the 'owner' role can modify company details or manage other members.
+     * - Subcollection access is derived from the user's membership in the parent company,
+     *   which requires a `get()` call to the ancestor company document.
+     * - Listing all companies in the database is disallowed for security and privacy.
+     *
+     * Denormalization for Authorization: The security model critically relies on a `members` map
+     * on each `Company` document (e.g., `{ members: { 'user_uid_1': 'owner', 'user_uid_2': 'member' } }`).
+     * This map is the single source of truth for all authorization decisions within a company's
+     * data tree, allowing for efficient permission checks without complex queries.
+     *
+     * Structural Segregation: All data for a given company is segregated under its own
+     * unique path (`/companies/{companyId}/...`), ensuring that queries and rules for one
+     * company cannot accidentally leak data from another.
+     */
+
+    // =====================================================================
+    // Helper Functions
+    // =====================================================================
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Retrieves the role for the currently authenticated user from a company's
+     * denormalized members map. Returns null if the user is not in the map.
+     * Assumes the company document has a `members` map like:
+     * { members: { "uid1": "owner", "uid2": "member" } }
+     */
+    function userRoleInCompany(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)).data.members[request.auth.uid];
+    }
+
+    /**
+     * Checks if the user is a member or owner of a given company.
+     * This is the primary function for granting read/write access to company subcollections.
+     */
+    function isCompanyMember(companyId) {
+      return isSignedIn() && userRoleInCompany(companyId) in ['owner', 'member'];
+    }
+
+    /**
+     * Checks if the user is the owner of a given company.
+     * Used for administrative actions on the company document itself.
+     */
+    function isCompanyOwner(companyId) {
+      return isSignedIn() && userRoleInCompany(companyId) == 'owner';
+    }
+
+    /**
+     * On create, validates that the creating user is assigning themselves as the owner
+     * in the new company's `members` map.
+     */
+    function isCreatingOwnCompany() {
+      return isSignedIn() && request.resource.data.members[request.auth.uid] == 'owner';
+    }
+
+    // =====================================================================
+    // Collection Rules
+    // =====================================================================
+
+    /**
+     * @description Manages company profiles. Access is restricted to members listed in the document's 'members' map. Only owners can edit or delete the company.
+     * @path /companies/{companyId}
+     * @allow (get) An authenticated member of company 'acme-inc' reads the company document.
+     * @deny (list) A user tries to get a list of all companies in the database.
+     * @deny (update) A regular 'member' of company 'acme-inc' tries to change the company name.
+     * @principle Enforces role-based access control using a denormalized `members` map on the document.
+     */
+    match /companies/{companyId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if false;
+      allow create: if isCreatingOwnCompany() && request.resource.data.id == companyId;
+      allow update: if resource != null && isCompanyOwner(companyId);
+      allow delete: if resource != null && isCompanyOwner(companyId);
+    }
+
+    /**
+     * @description Manages projects for a company. Access requires membership in the parent company.
+     * @path /companies/{companyId}/projects/{projectId}
+     * @allow (create) An authenticated member of company 'acme-inc' creates a new project.
+     * @allow (list) An authenticated member of company 'acme-inc' lists all projects for that company.
+     * @deny (get) A user who is not a member of 'acme-inc' tries to read a project document.
+     * @principle Inherits permissions from the parent company document, ensuring only company members can access project data.
+     */
+    match /companies/{companyId}/projects/{projectId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && request.resource.data.companyId == companyId;
+      allow update: if resource != null && isCompanyMember(companyId) && request.resource.data.companyId == resource.data.companyId;
+      allow delete: if resource != null && isCompanyMember(companyId);
+    }
+
+    /**
+     * @description Manages progress claims for a project. Access requires membership in the parent company.
+     * @path /companies/{companyId}/projects/{projectId}/claims/{claimId}
+     * @allow (create) A member of the company creates a new claim for an existing project.
+     * @allow (get) A member of the company reads a specific claim document.
+     * @deny (update) A non-member tries to update a claim's status.
+     * @principle Inherits permissions from the ancestor company document, ensuring data access is contained within the company.
+     */
+    match /companies/{companyId}/projects/{projectId}/claims/{claimId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && request.resource.data.projectId == projectId;
+      allow update: if resource != null && isCompanyMember(companyId) && request.resource.data.projectId == resource.data.projectId;
+      allow delete: if resource != null && isCompanyMember(companyId);
+    }
+
+    /**
+     * @description Manages individual items within a claim. Access requires membership in the parent company.
+     * @path /companies/{companyId}/projects/{projectId}/claims/{claimId}/claimItems/{claimItemId}
+     * @allow (create) A company member adds a new line item to a claim.
+     * @allow (list) A company member lists all items for a specific claim.
+     * @deny (delete) A user from another company tries to delete a claim item.
+     * @principle Inherits permissions from the ancestor company document, ensuring data access is contained within the company.
+     */
+    match /companies/{companyId}/projects/{projectId}/claims/{claimId}/claimItems/{claimItemId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && request.resource.data.claimId == claimId;
+      allow update: if resource != null && isCompanyMember(companyId) && request.resource.data.claimId == resource.data.claimId;
+      allow delete: if resource != null && isCompanyMember(companyId);
+    }
+
+    /**
+     * @description Manages contract variations for a project. Access requires membership in the parent company.
+     * @path /companies/{companyId}/projects/{projectId}/variations/{variationId}
+     * @allow (create) A company member adds a new variation to a project.
+     * @allow (list) A company member lists all variations for a specific project.
+     * @deny (update) A non-member tries to change the value of a variation.
+     * @principle Inherits permissions from the ancestor company document, ensuring data access is contained within the company.
+     */
+    match /companies/{companyId}/projects/{projectId}/variations/{variationId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && request.resource.data.projectId == projectId;
+      allow update: if resource != null && isCompanyMember(companyId) && request.resource.data.projectId == resource.data.projectId;
+      allow delete: if resource != null && isCompanyMember(companyId);
+    }
+
+    /**
+     * @description Manages Requests for Information (RFIs) for a project. Access requires membership in the parent company.
+     * @path /companies/{companyId}/projects/{projectId}/requestsForInformation/{rfiId}
+     * @allow (create) A company member creates a new RFI for a project.
+     * @allow (get) A company member reads the details of a specific RFI.
+     * @deny (list) An unauthenticated user tries to list all RFIs.
+     * @principle Inherits permissions from the ancestor company document, ensuring data access is contained within the company.
+     */
+    match /companies/{companyId}/projects/{projectId}/requestsForInformation/{rfiId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && request.resource.data.projectId == projectId;
+      allow update: if resource != null && isCompanyMember(companyId) && request.resource.data.projectId == resource.data.projectId;
+      allow delete: if resource != null && isCompanyMember(companyId);
+    }
+
+    /**
+     * @description Manages Extension of Time (EOT) requests for a project. Access requires membership in the parent company.
+     * @path /companies/{companyId}/projects/{projectId}/extensionsOfTime/{eotId}
+     * @allow (create) A company member submits a new EOT request for a project.
+     * @allow (update) A company member updates the status of an EOT request.
+     * @deny (delete) A user from a different company tries to delete an EOT request.
+     * @principle Inherits permissions from the ancestor company document, ensuring data access is contained within the company.
+     */
+    match /companies/{companyId}/projects/{projectId}/extensionsOfTime/{eotId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && request.resource.data.projectId == projectId;
+      allow update: if resource != null && isCompanyMember(companyId) && request.resource.data.projectId == resource.data.projectId;
+      allow delete: if resource != null && isCompanyMember(companyId);
+    }
+
+    /**
+     * @description Manages schedule items for a project. Access requires membership in the parent company.
+     * @path /companies/{companyId}/projects/{projectId}/scheduleItems/{scheduleItemId}
+     * @allow (create) A company member adds a new task to the project schedule.
+     * @allow (list) A company member lists all schedule items to view the project timeline.
+     * @deny (get) A non-member attempts to read a single schedule item.
+     * @principle Inherits permissions from the ancestor company document, ensuring data access is contained within the company.
+     */
+    match /companies/{companyId}/projects/{projectId}/scheduleItems/{scheduleItemId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && request.resource.data.projectId == projectId;
+      allow update: if resource != null && isCompanyMember(companyId) && request.resource.data.projectId == resource.data.projectId;
+      allow delete: if resource != null && isCompanyMember(companyId);
+    }
+  }
+}
