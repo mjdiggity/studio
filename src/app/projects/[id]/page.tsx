@@ -6,9 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { useDoc, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { doc, collection } from 'firebase/firestore';
-import { notFound, useParams } from 'next/navigation';
+import { useParams, notFound } from 'next/navigation';
 import {
   FileText,
   Calendar,
@@ -19,6 +17,43 @@ import {
 } from 'lucide-react';
 import { ProgressClaimChart } from '@/components/charts/progress-claim-chart';
 import type { Project, Variation, RequestForInformation as Rfi, ExtensionOfTime as Eot } from '@/lib/types';
+import { useState, useEffect } from 'react';
+
+
+// Mock data to replace Firebase
+const mockProjects: Project[] = [
+  {
+    id: 'project-1',
+    name: 'Downtown Tower',
+    client: 'Acme Corporation',
+    startDate: '2024-01-15',
+    finishDate: '2025-06-30',
+    contractTotal: 50000000,
+    companyId: 'mock-company',
+  },
+  {
+    id: 'project-2',
+    name: 'Suburban Mall',
+    client: 'Global Retail Inc.',
+    startDate: '2023-08-01',
+    finishDate: '2024-12-20',
+    contractTotal: 75000000,
+    companyId: 'mock-company',
+  },
+];
+
+const mockVariations: Variation[] = [
+    { id: 'v1', projectId: 'project-1', voNo: 'VO1', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
+];
+
+const mockRfis: Rfi[] = [
+    { id: 'rfi1', projectId: 'project-1', subject: 'Foundation specs', details: '...', dateRequested: '2024-02-01', dateDue: '2024-02-08' },
+];
+
+const mockEots: Eot[] = [
+    { id: 'eot1', projectId: 'project-1', reason: 'Weather delay', daysRequested: 5, dateRequested: '2024-03-01', status: 'Pending' },
+];
+
 
 function StatCard({
   title,
@@ -47,33 +82,24 @@ function StatCard({
 export default function ProjectContractPage() {
   const params = useParams();
   const projectId = params.id as string;
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const companyId = user?.uid;
+  
+  const [project, setProject] = useState<Project | null>(null);
+  const [variations, setVariations] = useState<Variation[]>([]);
+  const [rfis, setRfis] = useState<Rfi[]>([]);
+  const [eots, setEots] = useState<Eot[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const projectRef = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return doc(firestore, 'companies', companyId, 'projects', projectId)
-  }, [firestore, companyId, projectId, user]);
-  const variationsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return collection(firestore, 'companies', companyId, 'projects', projectId, 'variations')
-  }, [firestore, companyId, projectId, user]);
-  const rfisQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return collection(firestore, 'companies', companyId, 'projects', projectId, 'requestsForInformation')
-  }, [firestore, companyId, projectId, user]);
-  const eotsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return collection(firestore, 'companies', companyId, 'projects', projectId, 'extensionsOfTime')
-  }, [firestore, companyId, projectId, user]);
+  useEffect(() => {
+    const foundProject = mockProjects.find(p => p.id === projectId) || null;
+    setProject(foundProject);
+    setVariations(mockVariations.filter(v => v.projectId === projectId));
+    setRfis(mockRfis.filter(r => r.projectId === projectId));
+    setEots(mockEots.filter(e => e.projectId === projectId));
+    setIsLoading(false);
+  }, [projectId]);
 
-  const { data: project, isLoading: projectLoading } = useDoc<Project>(projectRef);
-  const { data: variations, isLoading: variationsLoading } = useCollection<Variation>(variationsQuery);
-  const { data: rfis, isLoading: rfisLoading } = useCollection<Rfi>(rfisQuery);
-  const { data: eots, isLoading: eotsLoading } = useCollection<Eot>(eotsQuery);
 
-  if (projectLoading || variationsLoading || rfisLoading || eotsLoading) {
+  if (isLoading) {
     return <div>Loading...</div>;
   }
 

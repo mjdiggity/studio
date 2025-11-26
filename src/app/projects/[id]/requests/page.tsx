@@ -17,22 +17,29 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection } from 'firebase/firestore';
 import { Mail, PlusCircle } from 'lucide-react';
 import type { RequestForInformation, ExtensionOfTime } from '@/lib/types';
 import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+const mockRfis: RequestForInformation[] = [
+    { id: 'rfi-1', projectId: 'project-1', subject: 'Foundation specs', details: '...', dateRequested: '2024-02-01', dateDue: '2024-02-08', answer: 'Answer provided.' },
+    { id: 'rfi-2', projectId: 'project-1', subject: 'Window material', details: '...', dateRequested: '2024-03-15', dateDue: '2024-03-22' },
+];
+
+const mockEots: ExtensionOfTime[] = [
+    { id: 'eot-1', projectId: 'project-1', reason: 'Weather delay', daysRequested: 5, dateRequested: '2024-03-01', status: 'Pending', daysApproved: 0 },
+    { id: 'eot-2', projectId: 'project-2', reason: 'Client-side changes', daysRequested: 10, dateRequested: '2024-01-20', status: 'Approved', daysApproved: 10 },
+];
 
 function RfiTab({ projectId }: { projectId: string }) {
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const companyId = user?.uid; 
+  const [projectRfis, setProjectRfis] = useState<RequestForInformation[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const rfiQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return collection(firestore, 'companies', companyId, 'projects', projectId, 'requestsForInformation')
-  }, [firestore, companyId, projectId, user]);
-  const { data: projectRfis, isLoading } = useCollection<RequestForInformation>(rfiQuery);
+  useEffect(() => {
+    setProjectRfis(mockRfis.filter(r => r.projectId === projectId));
+    setIsLoading(false);
+  }, [projectId]);
 
   const outlookMailTo = (rfi: RequestForInformation) => {
     const subject = `RFI: ${rfi.id} - ${rfi.subject}`;
@@ -94,15 +101,13 @@ function RfiTab({ projectId }: { projectId: string }) {
 }
 
 function EotTab({ projectId }: { projectId: string }) {
-    const firestore = useFirestore();
-    const { user } = useUser();
-    const companyId = user?.uid;
+    const [projectEots, setProjectEots] = useState<ExtensionOfTime[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
-    const eotQuery = useMemoFirebase(() => {
-      if (!firestore || !companyId || !projectId || !user) return null;
-      return collection(firestore, 'companies', companyId, 'projects', projectId, 'extensionsOfTime')
-    }, [firestore, companyId, projectId, user]);
-    const { data: projectEots, isLoading } = useCollection<ExtensionOfTime>(eotQuery);
+    useEffect(() => {
+        setProjectEots(mockEots.filter(e => e.projectId === projectId));
+        setIsLoading(false);
+    }, [projectId]);
 
 
   const getStatusClass = (status: 'Pending' | 'Approved' | 'Rejected') => {

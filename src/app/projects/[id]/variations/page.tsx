@@ -16,31 +16,37 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import { notFound, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { PlusCircle, Edit, Paperclip } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Variation } from '@/lib/types';
+import { useEffect, useState } from 'react';
+
+
+const mockVariations: Variation[] = [
+    { id: 'v1', projectId: 'project-1', voNo: 'VO1', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
+    { id: 'v2', projectId: 'project-1', voNo: 'VO2', description: 'Upgrade finishes', value: 150000, eotDays: 0, status: 'Proposed' },
+    { id: 'v3', projectId: 'project-2', voNo: 'VO1', description: 'Landscaping changes', value: 80000, eotDays: 0, status: 'Rejected' },
+];
+
 
 export default function ProjectVariationsPage() {
   const params = useParams();
   const projectId = params.id as string;
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const companyId = user?.uid;
+  const [projectVariations, setProjectVariations] = useState<Variation[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  useEffect(() => {
+    setProjectVariations(mockVariations.filter(v => v.projectId === projectId));
+    setIsLoading(false);
+  }, [projectId]);
 
-  const variationsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return collection(firestore, 'companies', companyId, 'projects', projectId, 'variations')
-  }, [firestore, companyId, projectId, user]);
-  const { data: projectVariations, isLoading } = useCollection<Variation>(variationsQuery);
 
   if (isLoading) {
     return <div>Loading variations...</div>;
   }
 
-  if (!projectVariations) {
+  if (!projectVariations || projectVariations.length === 0) {
     return (
         <Card>
             <CardHeader>

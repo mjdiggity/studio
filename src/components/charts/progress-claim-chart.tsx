@@ -10,37 +10,45 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { useDoc, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { doc, collection } from 'firebase/firestore';
 import type { Project, Claim, ClaimItem } from '@/lib/types';
+import { useEffect, useState } from 'react';
+
+// Mock data to replace Firebase
+const mockProjects: Project[] = [
+  {
+    id: 'project-1',
+    name: 'Downtown Tower',
+    client: 'Acme Corporation',
+    startDate: '2024-01-15',
+    finishDate: '2025-06-30',
+    contractTotal: 50000000,
+    companyId: 'mock-company',
+  },
+];
+
+const mockClaims: Claim[] = [
+    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, balance: 0 }], retentionHeld: 5000 },
+];
+
 
 export function ProgressClaimChart({ projectId }: { projectId: string }) {
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const companyId = user?.uid;
+  const [project, setProject] = useState<Project | null>(null);
+  const [projectClaims, setProjectClaims] = useState<Claim[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const projectRef = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return doc(firestore, 'companies', companyId, 'projects', projectId)
-  }, [firestore, companyId, projectId, user]);
-  const claimsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return collection(firestore, 'companies', companyId, 'projects', projectId, 'claims')
-  }, [firestore, companyId, projectId, user]);
+  useEffect(() => {
+    setProject(mockProjects.find(p => p.id === projectId) || null);
+    setProjectClaims(mockClaims.filter(c => c.projectId === projectId && c.status === 'Approved'));
+    setIsLoading(false);
+  }, [projectId]);
 
-  const { data: project, isLoading: projectLoading } = useDoc<Project>(projectRef);
-  const { data: projectClaims, isLoading: claimsLoading } = useCollection<Claim>(claimsQuery);
+  if (isLoading || !project) return null;
 
-  if (projectLoading || claimsLoading || !project) return null;
-
-  const approvedClaims = projectClaims?.filter(c => c.status === 'Approved') || [];
-
-  const totalClaimed = approvedClaims.reduce((acc, claim) => {
-    const claimItems = (claim as any).claimItems as ClaimItem[] | undefined;
-    if (!claimItems) return acc;
+  const totalClaimed = projectClaims.reduce((acc, claim) => {
+    if (!claim.claimItems) return acc;
     return (
       acc +
-      claimItems.reduce((itemAcc, item) => itemAcc + item.thisPeriod, 0)
+      claim.claimItems.reduce((itemAcc, item) => itemAcc + item.thisPeriod, 0)
     );
   }, 0);
 

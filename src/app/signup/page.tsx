@@ -11,13 +11,11 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth, initiateEmailSignUp } from '@/firebase';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 export default function SignupPage() {
-  const auth = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,11 +24,12 @@ export default function SignupPage() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    try {
-      await initiateEmailSignUp(auth, email, password);
+    // Mock signup logic
+    if (email && password) {
+      console.log('Signing up with:', email, password);
       router.push('/');
-    } catch (err: any) {
-      setError(err.message);
+    } else {
+        setError('Please enter email and password.');
     }
   };
 

@@ -5,33 +5,51 @@ import { StatCard } from '@/components/dashboard/stat-card';
 import { PageHeader } from '@/components/layout/page-header';
 import { DollarSign, HardHat, PlusCircle, Building } from 'lucide-react';
 import Link from 'next/link';
-import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
 import type { Project } from '@/lib/types';
 import { AddProjectForm } from '@/components/projects/add-project-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Image from 'next/image';
 
+// Mock data to replace Firebase
+const mockProjects: Project[] = [
+  {
+    id: 'project-1',
+    name: 'Downtown Tower',
+    client: 'Acme Corporation',
+    startDate: '2024-01-15',
+    finishDate: '2025-06-30',
+    contractTotal: 50000000,
+    companyId: 'mock-company',
+    logoUrl: 'https://picsum.photos/seed/project-1/600/400',
+  },
+  {
+    id: 'project-2',
+    name: 'Suburban Mall',
+    client: 'Global Retail Inc.',
+    startDate: '2023-08-01',
+    finishDate: '2024-12-20',
+    contractTotal: 75000000,
+    companyId: 'mock-company',
+    logoUrl: 'https://picsum.photos/seed/project-2/600/400',
+  },
+  {
+    id: 'project-3',
+    name: 'Coastal Bridge',
+    client: 'City Infrastructure',
+    startDate: '2022-03-10',
+    finishDate: '2024-09-01',
+    contractTotal: 120000000,
+    companyId: 'mock-company',
+    logoUrl: 'https://picsum.photos/seed/project-3/600/400',
+  },
+];
+
 export default function DashboardPage() {
-  const firestore = useFirestore();
-  const { user, isUserLoading } = useUser();
+  const projects = mockProjects;
 
-  const companyId = user?.uid;
+  // Mock user state
+  const user = { uid: 'mock-user' }; 
 
-  const projectsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId) return null;
-    return collection(firestore, 'companies', companyId, 'projects');
-  }, [firestore, companyId]);
-
-  const {
-    data: projects,
-    isLoading: isLoadingProjects,
-  } = useCollection<Project>(projectsQuery);
-
-  if (isUserLoading || (user && isLoadingProjects)) {
-    return <div>Loading...</div>;
-  }
-  
   if (!user) {
     return (
       <div className="flex h-[80vh] flex-col items-center justify-center gap-4 text-center">
@@ -41,12 +59,12 @@ export default function DashboardPage() {
           Please sign in to manage your construction projects. This is a demo app, you can sign in with a test account.
         </p>
         <div className="flex gap-2">
-            <Link href="/login">
-                <Button>Login</Button>
-            </Link>
-            <Link href="/signup">
-                <Button variant="outline">Sign Up</Button>
-            </Link>
+          <Link href="/login">
+            <Button>Login</Button>
+          </Link>
+          <Link href="/signup">
+            <Button variant="outline">Sign Up</Button>
+          </Link>
         </div>
       </div>
     );
@@ -60,10 +78,10 @@ export default function DashboardPage() {
     <div className="flex flex-col gap-8">
       <PageHeader title="Dashboard">
         <AddProjectForm>
-            <Button>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add New Project
-            </Button>
+          <Button>
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Add New Project
+          </Button>
         </AddProjectForm>
       </PageHeader>
       <div className="grid gap-4 md:grid-cols-3">
@@ -90,29 +108,29 @@ export default function DashboardPage() {
           <div className="grid gap-6 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {projects.map((project) => (
               <Link href={`/projects/${project.id}`} key={project.id} className="block h-full">
-                 <Card className="overflow-hidden transition-all hover:shadow-md h-full">
-                    <CardHeader className="p-0">
-                      <div className="relative h-48 w-full">
-                        <Image
-                          src={project.logoUrl || `https://picsum.photos/seed/${project.id}/600/400`}
-                          alt={project.name}
-                          fill
-                          className="object-cover"
-                          data-ai-hint={'construction building'}
-                        />
+                <Card className="overflow-hidden transition-all hover:shadow-md h-full">
+                  <CardHeader className="p-0">
+                    <div className="relative h-48 w-full">
+                      <Image
+                        src={project.logoUrl || `https://picsum.photos/seed/${project.id}/600/400`}
+                        alt={project.name}
+                        fill
+                        className="object-cover"
+                        data-ai-hint={'construction building'}
+                      />
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-4">
+                    <CardTitle className="mb-2 text-xl">{project.name}</CardTitle>
+                    <p className="mb-4 text-sm text-muted-foreground">{project.client}</p>
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-medium">Value:</span>
+                        <span>{`$${(project.contractTotal / 1000000).toFixed(2)}M`}</span>
                       </div>
-                    </CardHeader>
-                    <CardContent className="p-4">
-                      <CardTitle className="mb-2 text-xl">{project.name}</CardTitle>
-                      <p className="mb-4 text-sm text-muted-foreground">{project.client}</p>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                          <span className="font-medium">Value:</span>
-                          <span>{`$${(project.contractTotal / 1000000).toFixed(2)}M`}</span>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </CardContent>
+                </Card>
               </Link>
             ))}
           </div>
@@ -124,9 +142,9 @@ export default function DashboardPage() {
               Get started by adding your first project.
             </p>
             <AddProjectForm>
-                <Button>
-                  <PlusCircle className="mr-2 h-4 w-4" /> Add New Project
-                </Button>
+              <Button>
+                <PlusCircle className="mr-2 h-4 w-4" /> Add New Project
+              </Button>
             </AddProjectForm>
           </div>
         )}

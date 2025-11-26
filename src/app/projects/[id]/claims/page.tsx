@@ -16,33 +16,35 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import { notFound, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { PlusCircle, Settings, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim } from '@/lib/types';
+import { useEffect, useState } from 'react';
+
+
+const mockClaims: Claim[] = [
+    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, balance: 0 }], retentionHeld: 5000 },
+    { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [ { id: 'ci-2', claimId: 'claim-2', descriptionOfWork: 'Foundations', total: 100000, previous: 0, thisPeriod: 75000, totalCompleted: 75000, balance: 25000 }], retentionHeld: 7500 },
+];
+
 
 export default function ProjectClaimsPage() {
   const params = useParams();
   const projectId = params.id as string;
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const companyId = user?.uid; 
+  const [projectClaims, setProjectClaims] = useState<Claim[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const claimsQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return collection(firestore, 'companies', companyId, 'projects', projectId, 'claims')
-  }, [firestore, companyId, projectId, user]);
-
-  const { data: projectClaims, isLoading } = useCollection<Claim>(claimsQuery);
+  useEffect(() => {
+    setProjectClaims(mockClaims.filter(c => c.projectId === projectId));
+    setIsLoading(false);
+  }, [projectId]);
 
   if (isLoading) {
     return <div>Loading claims...</div>;
   }
 
-  if (!projectClaims) {
-    // This can happen if the user is not authenticated or there are no claims
+  if (!projectClaims || projectClaims.length === 0) {
     return (
       <Card>
         <CardHeader>

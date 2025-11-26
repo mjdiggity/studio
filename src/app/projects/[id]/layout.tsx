@@ -2,10 +2,43 @@
 
 import { ProjectHeader } from '@/components/projects/project-header';
 import { ProjectNav } from '@/components/projects/project-nav';
-import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { doc } from 'firebase/firestore';
 import { notFound, useParams } from 'next/navigation';
 import type { Project } from '@/lib/types';
+import { useEffect, useState } from 'react';
+
+// Mock data to replace Firebase
+const mockProjects: Project[] = [
+  {
+    id: 'project-1',
+    name: 'Downtown Tower',
+    client: 'Acme Corporation',
+    startDate: '2024-01-15',
+    finishDate: '2025-06-30',
+    contractTotal: 50000000,
+    companyId: 'mock-company',
+    logoUrl: 'https://picsum.photos/seed/project-1/600/400',
+  },
+  {
+    id: 'project-2',
+    name: 'Suburban Mall',
+    client: 'Global Retail Inc.',
+    startDate: '2023-08-01',
+    finishDate: '2024-12-20',
+    contractTotal: 75000000,
+    companyId: 'mock-company',
+    logoUrl: 'https://picsum.photos/seed/project-2/600/400',
+  },
+  {
+    id: 'project-3',
+    name: 'Coastal Bridge',
+    client: 'City Infrastructure',
+    startDate: '2022-03-10',
+    finishDate: '2024-09-01',
+    contractTotal: 120000000,
+    companyId: 'mock-company',
+    logoUrl: 'https://picsum.photos/seed/project-3/600/400',
+  },
+];
 
 export default function ProjectLayout({
   children,
@@ -14,27 +47,18 @@ export default function ProjectLayout({
 }) {
   const params = useParams();
   const projectId = params.id as string;
-  const firestore = useFirestore();
-  const { user, isUserLoading } = useUser();
-  
-  // We must wait for the user to be loaded before we can get the companyId
-  const companyId = user?.uid;
+  const [project, setProject] = useState<Project | null | undefined>(undefined);
 
-  const projectRef = useMemoFirebase(() => {
-    // We only create the document reference if we have all the required IDs.
-    if (!firestore || !companyId || !projectId) return null;
-    return doc(firestore, 'companies', companyId, 'projects', projectId);
-  }, [firestore, companyId, projectId]);
+  useEffect(() => {
+    const foundProject = mockProjects.find((p) => p.id === projectId);
+    setProject(foundProject || null);
+  }, [projectId]);
 
-  const { data: project, isLoading: isProjectLoading } = useDoc<Project>(projectRef);
-
-  // Show a loading state while waiting for the user or project data.
-  if (isUserLoading || isProjectLoading) {
+  if (project === undefined) {
     return <div>Loading project...</div>;
   }
 
-  // If after loading, there is no project, then show the not found page.
-  if (!project) {
+  if (project === null) {
     notFound();
   }
 

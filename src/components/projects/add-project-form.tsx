@@ -22,12 +22,8 @@ import {
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useUser } from '@/firebase';
-import { collection, doc, setDoc } from 'firebase/firestore';
-import { PlusCircle } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from '@/hooks/use-toast';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useToast } from '@/hooks/use-toast';
 
 const projectFormSchema = z.object({
   name: z.string().min(1, 'Project name is required'),
@@ -45,9 +41,7 @@ type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
 export function AddProjectForm({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  const firestore = useFirestore();
-  const { user } = useUser();
-
+  
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: {
@@ -60,34 +54,11 @@ export function AddProjectForm({ children }: { children: React.ReactNode }) {
   });
 
   const onSubmit = (values: ProjectFormValues) => {
-    if (!firestore || !user) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'You must be logged in to create a project.',
-      });
-      return;
-    }
-
-    const companyId = user.uid;
-    const projectsCol = collection(
-      firestore,
-      'companies',
-      companyId,
-      'projects'
-    );
-    const newProjectRef = doc(projectsCol);
-
-    const newProject = {
-      ...values,
-      id: newProjectRef.id,
-      companyId: companyId,
-    };
-
-    setDocumentNonBlocking(newProjectRef, newProject, {});
+    // This is where you would handle the form submission, e.g., send to an API
+    console.log('New Project Values:', values);
     
     toast({
-      title: 'Project Created',
+      title: 'Project Created (Mock)',
       description: `${values.name} has been successfully created.`,
     });
 

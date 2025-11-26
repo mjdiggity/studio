@@ -9,31 +9,44 @@ import {
 import { Button } from '@/components/ui/button';
 import { GanttChart } from '@/components/charts/gantt-chart';
 import { Upload } from 'lucide-react';
-import { useDoc, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { doc, collection } from 'firebase/firestore';
 import { notFound, useParams } from 'next/navigation';
 import type { Project, ScheduleItem } from '@/lib/types';
+import { useEffect, useState } from 'react';
+
+const mockProjects: Project[] = [
+  {
+    id: 'project-1',
+    name: 'Downtown Tower',
+    client: 'Acme Corporation',
+    startDate: '2024-01-15',
+    finishDate: '2025-06-30',
+    contractTotal: 50000000,
+    companyId: 'mock-company',
+  },
+];
+
+const mockTasks: ScheduleItem[] = [
+    { id: 'task-1', projectId: 'project-1', name: 'Excavation', startDate: '2024-01-15', finishDate: '2024-02-28', percentageComplete: 100 },
+    { id: 'task-2', projectId: 'project-1', name: 'Foundations', startDate: '2024-03-01', finishDate: '2024-04-15', percentageComplete: 80 },
+    { id: 'task-3', projectId: 'project-1', name: 'Structure', startDate: '2024-04-16', finishDate: '2024-08-30', percentageComplete: 40 },
+];
+
 
 export default function ProjectSchedulePage() {
   const params = useParams();
   const projectId = params.id as string;
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const companyId = user?.uid;
+  
+  const [project, setProject] = useState<Project | null>(null);
+  const [tasks, setTasks] = useState<ScheduleItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const projectRef = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return doc(firestore, 'companies', companyId, 'projects', projectId)
-  }, [firestore, companyId, projectId, user]);
-  const scheduleQuery = useMemoFirebase(() => {
-    if (!firestore || !companyId || !projectId || !user) return null;
-    return collection(firestore, 'companies', companyId, 'projects', projectId, 'scheduleItems')
-  }, [firestore, companyId, projectId, user]);
+  useEffect(() => {
+    setProject(mockProjects.find(p => p.id === projectId) || null);
+    setTasks(mockTasks.filter(t => t.projectId === projectId));
+    setIsLoading(false);
+  }, [projectId]);
 
-  const { data: project, isLoading: projectLoading } = useDoc<Project>(projectRef);
-  const { data: tasks, isLoading: tasksLoading } = useCollection<ScheduleItem>(scheduleQuery);
-
-  if (projectLoading || tasksLoading) {
+  if (isLoading) {
     return <div>Loading schedule...</div>;
   }
 
