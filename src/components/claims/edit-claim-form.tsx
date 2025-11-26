@@ -5,7 +5,7 @@ import type { Claim, SovItem, ClaimItem, Project, Variation } from '@/lib/types'
 import { useSov } from '@/hooks/use-sov';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -267,15 +267,17 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
                 </TableRow>
               ))}
             </TableBody>
-            <TableRow className="bg-muted/50 font-bold">
-                <TableCell>Totals</TableCell>
-                <TableCell className="text-right">{formatCurrency(totals.total)}</TableCell>
-                <TableCell className="text-right">{formatCurrency(totals.previous)}</TableCell>
-                <TableCell></TableCell>
-                <TableCell className="text-right">{formatCurrency(totals.thisPeriod)}</TableCell>
-                <TableCell className="text-right">{formatCurrency(totals.totalCompleted)}</TableCell>
-                <TableCell className="text-right">{formatCurrency(totals.balance)}</TableCell>
-            </TableRow>
+            <TableFooter>
+                <TableRow className="bg-muted/50 font-bold">
+                    <TableCell>Totals</TableCell>
+                    <TableCell className="text-right">{formatCurrency(totals.total)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(totals.previous)}</TableCell>
+                    <TableCell></TableCell>
+                    <TableCell className="text-right">{formatCurrency(totals.thisPeriod)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(totals.totalCompleted)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(totals.balance)}</TableCell>
+                </TableRow>
+            </TableFooter>
           </Table>
         </div>
       </CardContent>
