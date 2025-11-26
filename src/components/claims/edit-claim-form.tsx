@@ -105,39 +105,51 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
 
   const [claimItems, setClaimItems] = useState<ClaimItem[]>(claim.claimItems || []);
 
-  const getClaimItem = (sovId: string): ClaimItem => {
-    const existingClaimItem = claimItems.find(ci => ci.id === sovId);
+  const approvedVariationsAsSov = useMemo(() => {
+      return variations
+          .filter(v => v.status === 'Approved')
+          .map(v => ({
+              id: v.id,
+              projectId: v.projectId,
+              description: `VO: ${v.description}`,
+              value: v.value,
+          }));
+  }, [variations]);
+
+  const allClaimableItems = useMemo(() => [...sovItems, ...approvedVariationsAsSov], [sovItems, approvedVariationsAsSov]);
+
+  const getClaimItem = (itemId: string, itemValue: number, itemDescription: string): ClaimItem => {
+    const existingClaimItem = claimItems.find(ci => ci.id === itemId);
     if (existingClaimItem) {
         return existingClaimItem;
     }
     
-    const sovItem = sovItems.find(s => s.id === sovId);
     // This calculates previous claims based on all claims in the mock data,
     // which isn't perfect but simulates the concept for this mock setup.
     const previouslyClaimedValue = 0; // Replace with real calculation if needed
 
     return {
-        id: sovId,
+        id: itemId,
         claimId: claim.id,
-        descriptionOfWork: sovItem?.description || '',
-        total: sovItem?.value || 0,
+        descriptionOfWork: itemDescription,
+        total: itemValue,
         previous: previouslyClaimedValue,
         thisPeriod: 0,
         totalCompleted: previouslyClaimedValue,
-        percentage: ((previouslyClaimedValue / (sovItem?.value || 1)) * 100),
-        balance: (sovItem?.value || 0) - previouslyClaimedValue,
+        percentage: ((previouslyClaimedValue / (itemValue || 1)) * 100),
+        balance: (itemValue || 0) - previouslyClaimedValue,
     };
   }
 
-  const handlePercentageChange = (sovId: string, percentageStr: string) => {
+  const handlePercentageChange = (itemId: string, percentageStr: string) => {
     let percentage = parseFloat(percentageStr);
     if (isNaN(percentage)) percentage = 0;
     
-    const sovItem = sovItems.find(s => s.id === sovId);
-    if (!sovItem) return;
+    const item = allClaimableItems.find(i => i.id === itemId);
+    if (!item) return;
     
-    const currentItem = getClaimItem(sovId);
-    const alreadyClaimedPercentage = sovItem.value > 0 ? (currentItem.previous / sovItem.value) * 100 : 0;
+    const currentItem = getClaimItem(itemId, item.value, item.description);
+    const alreadyClaimedPercentage = item.value > 0 ? (currentItem.previous / item.value) * 100 : 0;
     
     if (percentage < alreadyClaimedPercentage) {
         percentage = alreadyClaimedPercentage;
@@ -148,12 +160,12 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
 
 
     setClaimItems(prev => {
-        const otherItems = prev.filter(item => item.id !== sovId);
+        const otherItems = prev.filter(i => i.id !== itemId);
 
-        const totalCompletedFromPercentage = (sovItem.value * percentage) / 100;
+        const totalCompletedFromPercentage = (item.value * percentage) / 100;
         const thisPeriodValue = Math.max(0, totalCompletedFromPercentage - currentItem.previous);
         const totalCompleted = currentItem.previous + thisPeriodValue;
-        const balance = sovItem.value - totalCompleted;
+        const balance = item.value - totalCompleted;
 
         const updatedItem = {
             ...currentItem,
@@ -167,12 +179,12 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
     });
   };
 
-  const processedSovItems = useMemo(() => {
-    return sovItems.map((sovItem) => {
-      const claimItem = getClaimItem(sovItem.id);
+  const processedItems = useMemo(() => {
+    return allClaimableItems.map((item) => {
+      const claimItem = getClaimItem(item.id, item.value, item.description);
       return {
-        ...sovItem,
-        id: sovItem.id, // ensure SOV item id is used
+        ...item,
+        id: item.id,
         previous: claimItem.previous,
         thisPeriod: claimItem.thisPeriod,
         totalCompleted: claimItem.totalCompleted,
@@ -180,10 +192,10 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         percentage: claimItem.percentage || 0,
       };
     });
-  }, [sovItems, claimItems]);
+  }, [allClaimableItems, claimItems]);
 
   const totals = useMemo(() => {
-    const summary = processedSovItems.reduce((acc, item) => {
+    const summary = processedItems.reduce((acc, item) => {
       acc.total += item.value;
       acc.previous += item.previous;
       acc.thisPeriod += item.thisPeriod;
@@ -195,10 +207,10 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
     const totalClaimThisPeriod = summary.thisPeriod;
 
     return { ...summary, totalClaimThisPeriod };
-  }, [processedSovItems]);
+  }, [processedItems]);
 
   const handleSave = (newStatus: 'Draft' | 'Approved') => {
-    const updatedClaimItems = processedSovItems.map(item => ({
+    const updatedClaimItems = processedItems.map(item => ({
         id: item.id,
         claimId: claim.id,
         descriptionOfWork: item.description,
@@ -219,6 +231,47 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   };
 
   const isDraft = claim.status === 'Draft';
+  
+  const renderTableRows = (itemsToRender: typeof processedItems, subtotal: number) => (
+    <>
+      {itemsToRender.map((item) => (
+        <TableRow key={item.id}>
+          <TableCell>{item.description}</TableCell>
+          <TableCell className="text-right">{formatCurrency(item.value)}</TableCell>
+          <TableCell className="text-right">{formatCurrency(item.previous)}</TableCell>
+          <TableCell className="text-right w-[120px]">
+            <div className='relative'>
+              <Input
+                type="number"
+                value={Number.isFinite(item.percentage) ? item.percentage.toFixed(2) : ''}
+                onChange={(e) => handlePercentageChange(item.id, e.target.value)}
+                className="h-8 pr-6 text-right"
+                disabled={!isDraft}
+                max={100}
+                min={0}
+                step="0.01"
+              />
+              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+            </div>
+          </TableCell>
+          <TableCell className="text-right">{formatCurrency(item.thisPeriod)}</TableCell>
+          <TableCell className="text-right">{formatCurrency(item.totalCompleted)}</TableCell>
+          <TableCell className="text-right">{formatCurrency(item.balance)}</TableCell>
+        </TableRow>
+      ))}
+      <TableRow className="bg-muted/30 font-semibold">
+        <TableCell>Sub-total</TableCell>
+        <TableCell className="text-right">{formatCurrency(subtotal)}</TableCell>
+        <TableCell colSpan={5}></TableCell>
+      </TableRow>
+    </>
+  );
+
+  const processedSovItems = processedItems.filter(item => sovItems.some(si => si.id === item.id));
+  const processedVariationItems = processedItems.filter(item => approvedVariationsAsSov.some(v => v.id === item.id));
+
+  const sovSubtotal = processedSovItems.reduce((sum, item) => sum + item.value, 0);
+  const variationsSubtotal = processedVariationItems.reduce((sum, item) => sum + item.value, 0);
 
   return (
     <Card>
@@ -241,31 +294,19 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
               </TableRow>
             </TableHeader>
             <TableBody>
-              {processedSovItems.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>{item.description}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(item.value)}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(item.previous)}</TableCell>
-                  <TableCell className="text-right w-[120px]">
-                    <div className='relative'>
-                      <Input
-                        type="number"
-                        value={Number.isFinite(item.percentage) ? item.percentage.toFixed(2) : ''}
-                        onChange={(e) => handlePercentageChange(item.id, e.target.value)}
-                        className="h-8 pr-6 text-right"
-                        disabled={!isDraft}
-                        max={100}
-                        min={0}
-                        step="0.01"
-                      />
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">{formatCurrency(item.thisPeriod)}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(item.totalCompleted)}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(item.balance)}</TableCell>
-                </TableRow>
-              ))}
+                {processedSovItems.length > 0 && (
+                    <TableRow className='bg-secondary hover:bg-secondary'>
+                        <TableCell colSpan={7} className="font-bold text-secondary-foreground">Schedule of Values</TableCell>
+                    </TableRow>
+                )}
+                {renderTableRows(processedSovItems, sovSubtotal)}
+
+                {processedVariationItems.length > 0 && (
+                     <TableRow className='bg-secondary hover:bg-secondary'>
+                        <TableCell colSpan={7} className="font-bold text-secondary-foreground">Approved Variations</TableCell>
+                    </TableRow>
+                )}
+                {renderTableRows(processedVariationItems, variationsSubtotal)}
             </TableBody>
             <TableFooter>
                 <TableRow className="bg-muted/50 font-bold">
@@ -293,3 +334,5 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
     </Card>
   );
 }
+
+    
