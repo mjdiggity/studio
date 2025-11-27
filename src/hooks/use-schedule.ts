@@ -1,0 +1,59 @@
+'use client';
+
+import { useState, useMemo, useEffect } from 'react';
+import type { ScheduleItem } from '@/lib/types';
+
+const mockTasks: ScheduleItem[] = [
+    { id: 'task-1', projectId: 'project-1', name: 'Excavation', startDate: '2024-01-15', finishDate: '2024-02-28', percentageComplete: 100 },
+    { id: 'task-2', projectId: 'project-1', name: 'Foundations', startDate: '2024-03-01', finishDate: '2024-04-15', percentageComplete: 80 },
+    { id: 'task-3', projectId: 'project-1', name: 'Structure', startDate: '2024-04-16', finishDate: '2024-08-30', percentageComplete: 40 },
+];
+
+
+export const useSchedule = (projectId: string) => {
+  const [tasks, setTasks] = useState<ScheduleItem[]>(() => {
+    if (typeof window === 'undefined') {
+      return [];
+    }
+    try {
+      const savedItems = localStorage.getItem(`schedule_${projectId}`);
+      if (savedItems) {
+        return JSON.parse(savedItems);
+      }
+      return mockTasks.filter((item) => item.projectId === projectId);
+    } catch (error) {
+      console.error('Error reading schedule from localStorage', error);
+      return mockTasks.filter((item) => item.projectId === projectId);
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`schedule_${projectId}`, JSON.stringify(tasks));
+    } catch (error) {
+      console.error('Error saving schedule to localStorage', error);
+    }
+  }, [tasks, projectId]);
+
+
+  const addTask = (newTask: Omit<ScheduleItem, 'id' | 'projectId' | 'percentageComplete'>) => {
+    setTasks((prev) => [
+      ...prev,
+      { ...newTask, id: `task-${Date.now()}`, projectId, percentageComplete: 0 },
+    ]);
+  };
+
+  const updateTask = (taskId: string, updates: Partial<ScheduleItem>) => {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === taskId ? { ...task, ...updates } : task
+      )
+    );
+  };
+
+  const deleteTask = (taskId: string) => {
+    setTasks((prev) => prev.filter((task) => task.id !== taskId));
+  };
+
+  return { tasks, addTask, updateTask, deleteTask };
+};
