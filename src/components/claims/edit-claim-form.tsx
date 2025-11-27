@@ -112,9 +112,11 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const [allClaims, setAllClaims] = useState<Claim[]>([]);
   
   useEffect(() => {
-    const savedClaimsRaw = localStorage.getItem(`claims_${project.id}`);
-    const claims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
-    setAllClaims(claims);
+    if(project.id) {
+        const savedClaimsRaw = localStorage.getItem(`claims_${project.id}`);
+        const claims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
+        setAllClaims(claims);
+    }
   }, [project.id]);
 
 
@@ -133,35 +135,42 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
 
   const getPreviouslyClaimedValue = useCallback((itemId: string): number => {
     return allClaims
-        .filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo)
+        .filter(c => c.status === 'Approved' && c.claimNo < initialClaim.claimNo)
         .flatMap(c => c.claimItems || [])
         .filter(ci => ci.id === itemId)
         .reduce((sum, ci) => sum + (ci.thisPeriod || 0), 0);
-  }, [allClaims, claim.claimNo]);
+  }, [allClaims, initialClaim.claimNo]);
 
   // This state will hold the live values from the input fields
-  const [localClaimItems, setLocalClaimItems] = useState<ClaimItem[]>(() => 
-    allClaimableItems.map(item => {
-        const existingClaimItem = initialClaim.claimItems?.find(ci => ci.id === item.id);
-        if (existingClaimItem) return existingClaimItem;
+  const [localClaimItems, setLocalClaimItems] = useState<ClaimItem[]>([]);
 
-        const previouslyClaimedValue = getPreviouslyClaimedValue(item.id);
-        const totalCompleted = previouslyClaimedValue;
-        const percentage = item.value > 0 ? (totalCompleted / item.value) * 100 : 0;
+  useEffect(() => {
+    if (allClaims.length > 0 && allClaimableItems.length > 0) {
+        setLocalClaimItems(
+            allClaimableItems.map(item => {
+                const existingClaimItem = initialClaim.claimItems?.find(ci => ci.id === item.id);
+                if (existingClaimItem) return existingClaimItem;
 
-        return {
-            id: item.id,
-            claimId: initialClaim.id,
-            descriptionOfWork: item.description,
-            total: item.value,
-            previous: previouslyClaimedValue,
-            thisPeriod: 0,
-            totalCompleted: totalCompleted,
-            percentage: percentage,
-            balance: item.value - totalCompleted,
-        };
-    })
-  );
+                const previouslyClaimedValue = getPreviouslyClaimedValue(item.id);
+                const totalCompleted = previouslyClaimedValue;
+                const percentage = item.value > 0 ? (totalCompleted / item.value) * 100 : 0;
+
+                return {
+                    id: item.id,
+                    claimId: initialClaim.id,
+                    descriptionOfWork: item.description,
+                    total: item.value,
+                    previous: previouslyClaimedValue,
+                    thisPeriod: 0,
+                    totalCompleted: totalCompleted,
+                    percentage: percentage,
+                    balance: item.value - totalCompleted,
+                };
+            })
+        );
+    }
+  }, [allClaimableItems, allClaims, initialClaim, getPreviouslyClaimedValue]);
+
   
  const handlePercentageChange = (itemId: string, percentageStr: string) => {
     const percentage = parseFloat(percentageStr);
@@ -185,12 +194,16 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         const thisPeriodValue = Math.max(0, newTotalCompleted - localItem.previous);
         const finalTotalCompleted = localItem.previous + thisPeriodValue;
         const balance = itemMaster.value - finalTotalCompleted;
-        const balancePercentage = 100 - (itemMaster.value > 0 ? (finalTotalCompleted / itemMaster.value) * 100 : 0);
+        
+        let balancePercentage = 100;
+        if(itemMaster.value > 0) {
+            balancePercentage = 100 - ((finalTotalCompleted / itemMaster.value) * 100);
+        }
 
         return {
             ...localItem,
-            description: itemMaster.description,
-            value: itemMaster.value,
+            descriptionOfWork: itemMaster.description,
+            total: itemMaster.value,
             thisPeriod: thisPeriodValue,
             totalCompleted: finalTotalCompleted,
             balance: balance,
@@ -203,7 +216,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
 
   const totals = useMemo(() => {
     const summary = processedItems.reduce((acc, item) => {
-      acc.total += item.value || 0;
+      acc.total += item.total || 0;
       acc.previous += item.previous || 0;
       acc.thisPeriod += item.thisPeriod || 0;
       acc.totalCompleted += item.totalCompleted || 0;
@@ -216,12 +229,12 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
 
   const handleSave = (newStatus: 'Draft' | 'Approved') => {
     const updatedClaimItems = processedItems.map(item => {
-        const finalPercentage = item.value > 0 ? (item.totalCompleted / item.value) * 100 : 0;
+        const finalPercentage = item.total > 0 ? (item.totalCompleted / item.total) * 100 : 0;
         return {
             id: item.id,
             claimId: claim.id,
-            descriptionOfWork: item.description,
-            total: item.value,
+            descriptionOfWork: item.descriptionOfWork,
+            total: item.total,
             previous: item.previous,
             thisPeriod: item.thisPeriod,
             totalCompleted: item.totalCompleted,
@@ -243,11 +256,11 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const renderTableRows = (itemsToRender: typeof processedItems, subtotal: number) => (
     <>
       {itemsToRender.map((item) => {
-        const isOverclaimed = item.totalCompleted > item.value;
+        const isOverclaimed = item.totalCompleted > item.total;
         return (
             <TableRow key={item.id}>
-            <TableCell>{item.description}</TableCell>
-            <TableCell className="text-right">{formatCurrency(item.value)}</TableCell>
+            <TableCell>{item.descriptionOfWork}</TableCell>
+            <TableCell className="text-right">{formatCurrency(item.total)}</TableCell>
             <TableCell className="text-right">{formatCurrency(item.previous)}</TableCell>
             <TableCell className="text-right w-[120px]">
                 <div className='relative'>
@@ -283,8 +296,8 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const processedSovItems = processedItems.filter(item => sovItems.some(si => si.id === item.id));
   const processedVariationItems = processedItems.filter(item => approvedVariationsAsSov.some(v => v.id === item.id));
 
-  const sovSubtotal = processedSovItems.reduce((sum, item) => sum + item.value, 0);
-  const variationsSubtotal = processedVariationItems.reduce((sum, item) => sum + item.value, 0);
+  const sovSubtotal = processedSovItems.reduce((sum, item) => sum + item.total, 0);
+  const variationsSubtotal = processedVariationItems.reduce((sum, item) => sum + item.total, 0);
 
   return (
     <Card>
