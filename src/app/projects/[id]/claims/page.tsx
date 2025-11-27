@@ -18,15 +18,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { useParams, notFound } from 'next/navigation';
+import { useParams, notFound, useRouter } from 'next/navigation';
 import { PlusCircle, Settings, Download, Edit, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim, ClaimItem, Project, Variation } from '@/lib/types';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { AddClaimForm } from '@/components/claims/add-claim-form';
 import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
-import { generateClaimPdf } from '@/lib/generate-claim-pdf';
-
 
 const mockClaims: Claim[] = [
     { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, balance: 0 }], retentionPercentage: 5 },
@@ -38,6 +36,7 @@ const mockClaims: Claim[] = [
 
 export default function ProjectClaimsPage() {
   const params = useParams();
+  const router = useRouter();
   const projectId = params.id as string;
   const [projectClaims, setProjectClaims] = useState<Claim[]>([]);
   const [project, setProject] = useState<Project | null>(null);
@@ -115,13 +114,19 @@ export default function ProjectClaimsPage() {
   const handleGeneratePdf = useCallback(async (claim: Claim) => {
     if (!project) return;
     setIsGeneratingPdf(claim.id);
-    try {
-        await generateClaimPdf(project, claim);
-    } catch (error) {
-        console.error("Failed to generate PDF", error);
-    } finally {
-        setIsGeneratingPdf(null);
-    }
+    
+    // Open a new window which will handle the PDF generation
+    const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
+    
+    // Listen for a message from the print window to know when it's done
+    const handleMessage = (event: MessageEvent) => {
+        if (event.data === 'pdf-generation-complete') {
+            setIsGeneratingPdf(null);
+            window.removeEventListener('message', handleMessage);
+        }
+    };
+    window.addEventListener('message', handleMessage);
+
   }, [project]);
 
   if (isLoading || !project) {
