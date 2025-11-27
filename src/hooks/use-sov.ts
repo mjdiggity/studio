@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { SovItem } from '@/lib/types';
 
 const mockSovData: SovItem[] = [
@@ -13,9 +13,32 @@ const mockSovData: SovItem[] = [
 ];
 
 export const useSov = (projectId: string) => {
-  const [items, setItems] = useState<SovItem[]>(() =>
-    mockSovData.filter((item) => item.projectId === projectId)
-  );
+  const [items, setItems] = useState<SovItem[]>(() => {
+    if (typeof window === 'undefined') {
+      return [];
+    }
+    try {
+      const savedItems = localStorage.getItem(`sov_${projectId}`);
+      if (savedItems) {
+        return JSON.parse(savedItems);
+      }
+      // If no saved items, filter from the global mock data
+      return mockSovData.filter((item) => item.projectId === projectId);
+    } catch (error) {
+      console.error('Error reading SOV from localStorage', error);
+      return mockSovData.filter((item) => item.projectId === projectId);
+    }
+  });
+
+  // Effect to save to localStorage whenever items change
+  useEffect(() => {
+    try {
+      localStorage.setItem(`sov_${projectId}`, JSON.stringify(items));
+    } catch (error) {
+      console.error('Error saving SOV to localStorage', error);
+    }
+  }, [items, projectId]);
+
 
   const addItem = (newItem: Omit<SovItem, 'id' | 'projectId'>) => {
     setItems((prev) => [
