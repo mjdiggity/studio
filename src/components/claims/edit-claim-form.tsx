@@ -164,12 +164,6 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
 
  const handlePercentageChange = (itemId: string, percentageStr: string) => {
     let percentage = parseFloat(percentageStr);
-    
-    if (isNaN(percentage)) {
-      percentage = 0;
-    }
-    
-    if (percentage < 0) percentage = 0;
 
     const item = allClaimableItems.find(i => i.id === itemId);
     if (!item) return;
@@ -178,7 +172,13 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         const currentItem = getClaimItem(itemId, item.value, item.description);
         const otherItems = prev.filter(i => i.id !== itemId);
         
-        const newTotalCompleted = (item.value * percentage) / 100;
+        let newTotalCompleted: number;
+        if (isNaN(percentage)) {
+          newTotalCompleted = currentItem.previous;
+        } else {
+          newTotalCompleted = (item.value * percentage) / 100;
+        }
+
         const thisPeriodValue = Math.max(0, newTotalCompleted - currentItem.previous);
         const finalTotalCompleted = currentItem.previous + thisPeriodValue;
         const balance = item.value - finalTotalCompleted;
@@ -187,7 +187,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
             ...currentItem,
             thisPeriod: thisPeriodValue,
             totalCompleted: finalTotalCompleted,
-            percentage: isNaN(parseFloat(percentageStr)) ? undefined : parseFloat(percentageStr),
+            percentage: isNaN(percentage) ? undefined : percentage,
             balance,
         };
 
@@ -261,7 +261,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const renderTableRows = (itemsToRender: typeof processedItems, subtotal: number) => (
     <>
       {itemsToRender.map((item) => {
-        const isOverclaimed = (item.percentage ?? 0) > 100;
+        const isOverclaimed = item.totalCompleted > item.value;
         return (
             <TableRow key={item.id}>
             <TableCell>{item.description}</TableCell>
