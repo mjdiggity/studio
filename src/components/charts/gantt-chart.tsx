@@ -42,17 +42,19 @@ export function GanttChart({
 
   return (
     <div className="w-full overflow-x-auto">
-      <div className="relative grid min-w-[1000px] grid-cols-1 gap-y-1 pt-8">
+      <div className="relative grid min-w-[1200px] grid-cols-1 gap-y-1 pt-8">
         {/* Month Headers */}
         <div
           className="sticky top-0 z-10 grid h-8 bg-background border-b"
           style={{
-            gridTemplateColumns: `minmax(250px, 1.5fr) repeat(2, minmax(100px, 0.5fr)) minmax(400px, 4fr) minmax(100px, 0.5fr)`,
+            gridTemplateColumns: `minmax(100px, 0.5fr) minmax(250px, 1.5fr) repeat(2, minmax(100px, 0.5fr)) minmax(100px, 0.5fr) minmax(400px, 4fr)`,
           }}
         >
+          <div className="px-2 font-semibold text-muted-foreground text-sm">Actions</div>
           <div className="px-2 font-semibold text-muted-foreground text-sm">Task Name</div>
           <div className="px-2 font-semibold text-muted-foreground text-sm">Start Date</div>
           <div className="px-2 font-semibold text-muted-foreground text-sm">Finish Date</div>
+          <div className="px-2 font-semibold text-muted-foreground text-sm text-center">% Complete</div>
           <div className="relative border-l">
             {months.map((month, index) => {
                 const monthStart = month;
@@ -68,7 +70,6 @@ export function GanttChart({
                 );
             })}
           </div>
-          <div className="px-2 font-semibold text-muted-foreground text-sm text-right">Actions</div>
         </div>
         {/* Task Rows */}
         {tasks.map((task) => {
@@ -89,37 +90,9 @@ export function GanttChart({
             <div
               key={task.id}
               className="grid h-10 items-center border-b"
-              style={{ gridTemplateColumns: `minmax(250px, 1.5fr) repeat(2, minmax(100px, 0.5fr)) minmax(400px, 4fr) minmax(100px, 0.5fr)` }}
+              style={{ gridTemplateColumns: `minmax(100px, 0.5fr) minmax(250px, 1.5fr) repeat(2, minmax(100px, 0.5fr)) minmax(100px, 0.5fr) minmax(400px, 4fr)` }}
             >
-              <div className="truncate px-2 text-sm font-medium">
-                {task.name}
-              </div>
-               <div className="truncate px-2 text-sm text-muted-foreground">
-                {format(taskStart, 'dd/MM/yyyy')}
-              </div>
-               <div className="truncate px-2 text-sm text-muted-foreground">
-                {format(taskEnd, 'dd/MM/yyyy')}
-              </div>
-              <div className="relative h-full w-full border-l">
-                <div
-                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm flex items-center"
-                  style={{ left: `${left}%`, width: `${width}%`, backgroundColor: '#5C5C5C' }}
-                  title={`${task.name}: ${format(
-                    taskStart,
-                    'dd/MM/yy'
-                  )} - ${format(taskEnd, 'dd/MM/yy')}`}
-                >
-                  <div
-                    className="h-full rounded-sm bg-primary/80 flex items-center"
-                    style={{ width: `${task.percentageComplete}%` }}
-                  >
-                  </div>
-                   <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-primary-foreground whitespace-nowrap overflow-hidden">
-                      {task.name} - {task.percentageComplete}%
-                    </span>
-                </div>
-              </div>
-               <div className="text-right px-2">
+               <div className="text-left px-2">
                     <EditScheduleItemForm task={task} />
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
@@ -140,7 +113,35 @@ export function GanttChart({
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
+                </div>
+              <div className="truncate px-2 text-sm font-medium">
+                {task.name}
+              </div>
+               <div className="truncate px-2 text-sm text-muted-foreground">
+                {format(taskStart, 'dd/MM/yyyy')}
+              </div>
+               <div className="truncate px-2 text-sm text-muted-foreground">
+                {format(taskEnd, 'dd/MM/yyyy')}
+              </div>
+              <div className="truncate px-2 text-sm text-muted-foreground text-center">
+                {task.percentageComplete}%
+              </div>
+              <div className="relative h-full w-full border-l">
+                <div
+                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm flex items-center bg-muted"
+                  style={{ left: `${left}%`, width: `${width}%` }}
+                  title={`${task.name}: ${format(
+                    taskStart,
+                    'dd/MM/yy'
+                  )} - ${format(taskEnd, 'dd/MM/yy')}`}
+                >
+                  <div
+                    className="h-full rounded-sm bg-primary/80"
+                    style={{ width: `${task.percentageComplete}%` }}
+                  >
                   </div>
+                </div>
+              </div>
             </div>
           );
         })}
