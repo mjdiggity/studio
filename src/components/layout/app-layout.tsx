@@ -50,9 +50,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
       <Sidebar>
-        <SidebarHeader className="p-6 pb-8">
+        <SidebarHeader className="p-6 pb-4 pt-8">
           {logoUrl ? (
-             <div className="relative h-20 w-48">
+             <div className="relative h-24 w-48">
                 <Image
                     src={logoUrl}
                     alt="Company Logo"
@@ -64,25 +64,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <Logo />
           )}
         </SidebarHeader>
-        <SidebarContent>
-          <SidebarMenu>
-            {navItems.map((item) => (
-              <SidebarMenuItem key={item.label}>
-                <Link href={item.href}>
-                  <SidebarMenuButton
-                    isActive={
-                      item.href === '/'
-                        ? pathname === '/'
-                        : pathname.startsWith(item.href)
-                    }
-                    icon={item.icon}
-                  >
-                    {item.label}
-                  </SidebarMenuButton>
-                </Link>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
+        <SidebarContent className="pt-8">
+          <div className="px-2">
+            <SidebarMenu>
+              {navItems.map((item) => (
+                <SidebarMenuItem key={item.label}>
+                  <Link href={item.href}>
+                    <SidebarMenuButton
+                      isActive={
+                        item.href === '/'
+                          ? pathname === '/'
+                          : pathname.startsWith(item.href)
+                      }
+                      icon={item.icon}
+                    >
+                      {item.label}
+                    </SidebarMenuButton>
+                  </Link>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </div>
         </SidebarContent>
         <SidebarFooter>
           <div className="flex items-center gap-3 rounded-md p-2 hover:bg-sidebar-accent">
