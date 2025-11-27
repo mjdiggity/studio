@@ -14,7 +14,6 @@ type GanttChartProps = {
   projectFinishDate: string;
 };
 
-const TASK_SIDE_PADDING = 8;
 const TASK_HEIGHT = 40;
 const TASK_TOP_MARGIN = 16;
 const HEADER_HEIGHT = 40;
@@ -45,16 +44,20 @@ export function GanttChart({
     return { months: intervalMonths, totalDays: totalDiffDays, dateToPositionX: dateToX };
   }, [projectStartDate, projectFinishDate]);
   
-  const totalWidth = totalDays * 30; // 30px per day
-
   return (
     <div className="w-full border rounded-lg overflow-x-auto">
         <div className="relative" style={{ height: `${(tasks.length * (TASK_HEIGHT + TASK_TOP_MARGIN)) + HEADER_HEIGHT + 40}px` }}>
 
             {/* Header */}
             <div className="sticky top-0 z-10 bg-muted/50 border-b" style={{ height: `${HEADER_HEIGHT}px` }}>
-                <div className="grid grid-cols-[300px_1fr] h-full">
-                    <div className="flex items-center p-2 font-semibold border-r">Tasks</div>
+                <div className="grid grid-cols-[minmax(600px,1fr)_2fr] h-full">
+                    <div className="grid grid-cols-[80px_1fr_100px_100px_100px] items-center p-2 font-semibold border-r">
+                        <div className="text-sm">Actions</div>
+                        <div className="text-sm">Task Name</div>
+                        <div className="text-sm text-center">Start</div>
+                        <div className="text-sm text-center">Finish</div>
+                        <div className="text-sm text-center">% Complete</div>
+                    </div>
                     <div className="relative">
                         {months.map((month, index) => {
                             const monthStart = startOfMonth(month);
@@ -74,12 +77,12 @@ export function GanttChart({
             </div>
 
             {/* Body */}
-            <div className="grid grid-cols-[300px_1fr]">
+            <div className="grid grid-cols-[minmax(600px,1fr)_2fr]">
                 {/* Task List */}
                 <div className="border-r">
                     {tasks.map((task, index) => (
-                        <div key={task.id} className="flex items-center border-b" style={{ height: `${TASK_HEIGHT + TASK_TOP_MARGIN}px`, marginTop: index === 0 ? '0' : '0' }}>
-                            <div className="flex items-center gap-1 p-2">
+                        <div key={task.id} className="grid grid-cols-[80px_1fr_100px_100px_100px] items-center border-b" style={{ height: `${TASK_HEIGHT + TASK_TOP_MARGIN}px`, marginTop: index === 0 ? '0' : '0' }}>
+                            <div className="flex items-center justify-center gap-1 p-2">
                                 <EditScheduleItemForm task={task} />
                                 <AlertDialog>
                                 <AlertDialogTrigger asChild>
@@ -100,8 +103,11 @@ export function GanttChart({
                                     </AlertDialogFooter>
                                 </AlertDialogContent>
                                 </AlertDialog>
-                                <span className='text-sm truncate'>{task.name}</span>
                             </div>
+                            <span className='text-sm truncate pr-2'>{task.name}</span>
+                            <span className='text-sm text-center text-muted-foreground'>{format(new Date(task.startDate), 'dd/MM/yy')}</span>
+                            <span className='text-sm text-center text-muted-foreground'>{format(new Date(task.finishDate), 'dd/MM/yy')}</span>
+                            <span className='text-sm text-center font-medium'>{task.percentageComplete}%</span>
                         </div>
                     ))}
                 </div>
@@ -137,7 +143,7 @@ export function GanttChart({
                                     style={{ width: `${task.percentageComplete}%` }}
                                     />
                                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-medium text-white mix-blend-difference whitespace-nowrap overflow-hidden pr-2">
-                                        {task.name} - {task.percentageComplete}%
+                                        {task.name}
                                     </span>
                                 </div>
                             </div>
