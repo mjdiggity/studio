@@ -118,8 +118,6 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   }, [project.id]);
 
 
-  const [claimItems, setClaimItems] = useState<ClaimItem[]>(initialClaim.claimItems || []);
-
   const approvedVariationsAsSov = useMemo(() => {
       return variations
           .filter(v => v.status === 'Approved')
@@ -141,96 +139,79 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         .reduce((sum, ci) => sum + (ci.thisPeriod || 0), 0);
   }, [allClaims, claim.claimNo]);
 
+  // This state will hold the live values from the input fields
+  const [localClaimItems, setLocalClaimItems] = useState<ClaimItem[]>(() => 
+    allClaimableItems.map(item => {
+        const existingClaimItem = initialClaim.claimItems?.find(ci => ci.id === item.id);
+        if (existingClaimItem) return existingClaimItem;
 
-  const getClaimItem = useCallback((itemId: string, itemValue: number, itemDescription: string): ClaimItem => {
-    const existingClaimItem = claimItems.find(ci => ci.id === itemId);
-    if (existingClaimItem) {
-        return existingClaimItem;
-    }
-    
-    const previouslyClaimedValue = getPreviouslyClaimedValue(itemId);
+        const previouslyClaimedValue = getPreviouslyClaimedValue(item.id);
+        const totalCompleted = previouslyClaimedValue;
+        const percentage = item.value > 0 ? (totalCompleted / item.value) * 100 : 0;
 
-    return {
-        id: itemId,
-        claimId: claim.id,
-        descriptionOfWork: itemDescription,
-        total: itemValue,
-        previous: previouslyClaimedValue,
-        thisPeriod: 0,
-        totalCompleted: previouslyClaimedValue,
-        percentage: itemValue > 0 ? (previouslyClaimedValue / itemValue) * 100 : 0,
-        balance: (itemValue || 0) - previouslyClaimedValue,
-    };
-  }, [claimItems, claim.id, getPreviouslyClaimedValue]);
-
+        return {
+            id: item.id,
+            claimId: initialClaim.id,
+            descriptionOfWork: item.description,
+            total: item.value,
+            previous: previouslyClaimedValue,
+            thisPeriod: 0,
+            totalCompleted: totalCompleted,
+            percentage: percentage,
+            balance: item.value - totalCompleted,
+        };
+    })
+  );
+  
  const handlePercentageChange = (itemId: string, percentageStr: string) => {
-    let percentage = parseFloat(percentageStr);
+    const percentage = parseFloat(percentageStr);
+    setLocalClaimItems(prevItems =>
+      prevItems.map(item =>
+        item.id === itemId
+          ? { ...item, percentage: isNaN(percentage) ? undefined : percentage }
+          : item
+      )
+    );
+ };
 
-    const item = allClaimableItems.find(i => i.id === itemId);
-    if (!item) return;
 
-    setClaimItems(prev => {
-        const currentItem = getClaimItem(itemId, item.value, item.description);
-        const otherItems = prev.filter(i => i.id !== itemId);
-        
-        let newTotalCompleted: number;
-        if (isNaN(percentage)) {
-          newTotalCompleted = currentItem.previous;
-        } else {
-          newTotalCompleted = (item.value * percentage) / 100;
-        }
+ const processedItems = useMemo(() => {
+    return localClaimItems.map(localItem => {
+        const itemMaster = allClaimableItems.find(i => i.id === localItem.id);
+        if (!itemMaster) return localItem; // Should not happen
 
-        const thisPeriodValue = Math.max(0, newTotalCompleted - currentItem.previous);
-        const finalTotalCompleted = currentItem.previous + thisPeriodValue;
-        const balance = item.value - finalTotalCompleted;
-        
-        const updatedItem = {
-            ...currentItem,
+        const percentage = localItem.percentage === undefined ? (localItem.previous / itemMaster.value * 100 || 0) : localItem.percentage;
+        const newTotalCompleted = (itemMaster.value * percentage) / 100;
+        const thisPeriodValue = Math.max(0, newTotalCompleted - localItem.previous);
+        const finalTotalCompleted = localItem.previous + thisPeriodValue;
+        const balance = itemMaster.value - finalTotalCompleted;
+        const balancePercentage = 100 - (itemMaster.value > 0 ? (finalTotalCompleted / itemMaster.value) * 100 : 0);
+
+        return {
+            ...localItem,
+            description: itemMaster.description,
+            value: itemMaster.value,
             thisPeriod: thisPeriodValue,
             totalCompleted: finalTotalCompleted,
-            percentage: isNaN(percentage) ? undefined : percentage,
-            balance,
+            balance: balance,
+            balancePercentage: balancePercentage,
+            percentage: localItem.percentage, // Keep the raw percentage for the input
         };
-
-        return [...otherItems, updatedItem].sort((a,b) => (allClaimableItems.findIndex(i => i.id === a.id)) - (allClaimableItems.findIndex(i => i.id === b.id)));
     });
-};
+}, [localClaimItems, allClaimableItems]);
 
-
-  const processedItems = useMemo(() => {
-    return allClaimableItems.map((item) => {
-      const claimItem = getClaimItem(item.id, item.value, item.description);
-      const calculatedPercentage = item.value > 0 ? (claimItem.totalCompleted / item.value) * 100 : 0;
-      
-      const displayPercentage = claimItem.percentage === undefined ? calculatedPercentage : claimItem.percentage;
-      const balancePercentage = 100 - (item.value > 0 ? (claimItem.totalCompleted / item.value) * 100 : 0);
-
-      return {
-        ...item,
-        id: item.id,
-        previous: claimItem.previous,
-        thisPeriod: claimItem.thisPeriod,
-        totalCompleted: claimItem.totalCompleted,
-        balance: claimItem.balance,
-        percentage: displayPercentage,
-        balancePercentage: balancePercentage
-      };
-    });
-  }, [allClaimableItems, getClaimItem]);
 
   const totals = useMemo(() => {
     const summary = processedItems.reduce((acc, item) => {
-      acc.total += item.value;
-      acc.previous += item.previous;
-      acc.thisPeriod += item.thisPeriod;
-      acc.totalCompleted += item.totalCompleted;
-      acc.balance += item.balance;
+      acc.total += item.value || 0;
+      acc.previous += item.previous || 0;
+      acc.thisPeriod += item.thisPeriod || 0;
+      acc.totalCompleted += item.totalCompleted || 0;
+      acc.balance += item.balance || 0;
       return acc;
     }, { total: 0, previous: 0, thisPeriod: 0, totalCompleted: 0, balance: 0 });
 
-    const totalClaimThisPeriod = summary.thisPeriod;
-
-    return { ...summary, totalClaimThisPeriod };
+    return summary;
   }, [processedItems]);
 
   const handleSave = (newStatus: 'Draft' | 'Approved') => {
@@ -289,11 +270,13 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
             </TableRow>
         )
       })}
-      <TableRow className="bg-muted/30 font-semibold">
-        <TableCell>Sub-total</TableCell>
-        <TableCell className="text-right">{formatCurrency(subtotal)}</TableCell>
-        <TableCell colSpan={6}></TableCell>
-      </TableRow>
+      {itemsToRender.length > 0 && (
+        <TableRow className="bg-muted/30 font-semibold">
+          <TableCell>Sub-total</TableCell>
+          <TableCell className="text-right">{formatCurrency(subtotal)}</TableCell>
+          <TableCell colSpan={6}></TableCell>
+        </TableRow>
+      )}
     </>
   );
 
