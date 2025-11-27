@@ -1,6 +1,6 @@
 'use client';
 import type { ScheduleItem } from '@/lib/types';
-import { addDays, differenceInDays, format } from 'date-fns';
+import { addDays, differenceInDays, format, isValid } from 'date-fns';
 import { useMemo } from 'react';
 
 type GanttChartProps = {
@@ -16,10 +16,12 @@ export function GanttChart({
 }: GanttChartProps) {
   const startDate = useMemo(() => new Date(projectStartDate), [projectStartDate]);
   const endDate = useMemo(() => new Date(projectFinishDate), [projectFinishDate]);
-  const totalDays = useMemo(() => differenceInDays(endDate, startDate), [
-    startDate,
-    endDate,
-  ]);
+  
+  if (!isValid(startDate) || !isValid(endDate)) {
+      return <div>Error: Invalid project start or finish date.</div>
+  }
+
+  const totalDays = differenceInDays(endDate, startDate);
 
   const months = useMemo(() => {
     const monthArray = [];
@@ -61,6 +63,12 @@ export function GanttChart({
         {tasks.map((task) => {
           const taskStart = new Date(task.startDate);
           const taskEnd = new Date(task.finishDate);
+
+          if (!isValid(taskStart) || !isValid(taskEnd)) {
+              console.warn(`Skipping task with invalid date: ${task.name}`);
+              return null;
+          }
+
           const left =
             (differenceInDays(taskStart, startDate) / totalDays) * 100;
           const width =
