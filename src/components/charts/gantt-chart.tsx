@@ -6,6 +6,7 @@ import { EditScheduleItemForm } from '../schedule/edit-schedule-item-form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog';
 import { Button } from '../ui/button';
 import { Trash2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 type GanttChartProps = {
   projectId: string;
@@ -96,7 +97,7 @@ export function GanttChart({
                     <EditScheduleItemForm task={task} />
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                         <Button variant="ghost" size="icon">
+                         <Button variant="ghost" size="icon" className="text-muted-foreground opacity-70 hover:opacity-100">
                             <Trash2 className="h-4 w-4" />
                           </Button>
                       </AlertDialogTrigger>
@@ -136,7 +137,7 @@ export function GanttChart({
                   )} - ${format(taskEnd, 'dd/MM/yy')}`}
                 >
                   <div
-                    className="h-full rounded-sm bg-primary/80"
+                    className="h-full rounded-sm bg-[#989898]"
                     style={{ width: `${task.percentageComplete}%` }}
                   >
                   </div>
