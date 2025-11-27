@@ -24,7 +24,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { useSchedule } from '@/hooks/use-schedule';
+import { ScheduleItem } from '@/lib/types';
+
 
 const scheduleItemFormSchema = z.object({
   name: z.string().min(1, 'Task name is required'),
@@ -41,13 +42,13 @@ type ScheduleItemFormValues = z.infer<typeof scheduleItemFormSchema>;
 type AddScheduleItemFormProps = {
     children: React.ReactNode;
     projectId: string;
+    onTaskAdded: (newTask: Omit<ScheduleItem, 'id' | 'projectId' | 'percentageComplete'>) => void;
 };
 
 
-export function AddScheduleItemForm({ children, projectId }: AddScheduleItemFormProps) {
+export function AddScheduleItemForm({ children, projectId, onTaskAdded }: AddScheduleItemFormProps) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
-  const { addTask } = useSchedule(projectId);
 
   const form = useForm<ScheduleItemFormValues>({
     resolver: zodResolver(scheduleItemFormSchema),
@@ -59,7 +60,7 @@ export function AddScheduleItemForm({ children, projectId }: AddScheduleItemForm
   });
 
   const onSubmit = (values: ScheduleItemFormValues) => {
-    addTask(values);
+    onTaskAdded(values);
     
     toast({
       title: 'Task Created',

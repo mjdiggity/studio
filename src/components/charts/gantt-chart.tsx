@@ -3,13 +3,15 @@ import { useSchedule } from '@/hooks/use-schedule';
 import { format, isValid, eachMonthOfInterval, startOfMonth, endOfMonth, differenceInDays, addDays } from 'date-fns';
 import { useMemo } from 'react';
 import { EditScheduleItemForm } from '../schedule/edit-schedule-item-form';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog';
 import { Button } from '../ui/button';
 import { Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { ScheduleItem } from '@/lib/types';
 
 type GanttChartProps = {
   projectId: string;
+  tasks: ScheduleItem[];
   projectStartDate: string;
   projectFinishDate: string;
 };
@@ -20,10 +22,11 @@ const HEADER_HEIGHT = 40;
 
 export function GanttChart({
   projectId,
+  tasks,
   projectStartDate,
   projectFinishDate,
 }: GanttChartProps) {
-  const { tasks, deleteTask } = useSchedule(projectId);
+  const { deleteTask } = useSchedule(projectId);
 
   const { months, totalDays, dateToPositionX } = useMemo(() => {
     const start = new Date(projectStartDate);

@@ -14,6 +14,7 @@ import type { Project } from '@/lib/types';
 import { useEffect, useState } from 'react';
 import { AddScheduleItemForm } from '@/components/schedule/add-schedule-item-form';
 import { ImportScheduleDialog } from '@/components/schedule/import-schedule-dialog';
+import { useSchedule } from '@/hooks/use-schedule';
 
 
 export default function ProjectSchedulePage() {
@@ -22,6 +23,7 @@ export default function ProjectSchedulePage() {
   
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const { tasks, addTask, addMultipleTasks } = useSchedule(projectId);
 
   useEffect(() => {
     const savedProjectsRaw = localStorage.getItem('projects');
@@ -45,8 +47,8 @@ export default function ProjectSchedulePage() {
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Construction Schedule</CardTitle>
           <div className='flex gap-2'>
-            <ImportScheduleDialog projectId={projectId} />
-            <AddScheduleItemForm projectId={projectId}>
+            <ImportScheduleDialog projectId={projectId} onTasksImported={addMultipleTasks} />
+            <AddScheduleItemForm projectId={projectId} onTaskAdded={addTask}>
               <Button>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Add Task
@@ -57,6 +59,7 @@ export default function ProjectSchedulePage() {
         <CardContent>
           <GanttChart
             projectId={project.id}
+            tasks={tasks}
             projectStartDate={project.startDate}
             projectFinishDate={project.finishDate}
           />

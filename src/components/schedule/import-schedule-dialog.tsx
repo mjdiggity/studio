@@ -15,10 +15,10 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { useSchedule } from '@/hooks/use-schedule';
 import { parseSchedule } from '@/ai/flows/parse-schedule-flow';
 import { Upload } from 'lucide-react';
 import { Loader2 } from 'lucide-react';
+import { ScheduleItem } from '@/lib/types';
 
 
 const sampleData = `ID,Task Name,Start,Finish
@@ -29,14 +29,14 @@ const sampleData = `ID,Task Name,Start,Finish
 
 type ImportScheduleDialogProps = {
   projectId: string;
+  onTasksImported: (newTasks: Omit<ScheduleItem, 'id' | 'projectId' | 'percentageComplete'>[]) => void;
 };
 
-export function ImportScheduleDialog({ projectId }: ImportScheduleDialogProps) {
+export function ImportScheduleDialog({ projectId, onTasksImported }: ImportScheduleDialogProps) {
   const [open, setOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [scheduleText, setScheduleText] = useState(sampleData);
   const { toast } = useToast();
-  const { addMultipleTasks } = useSchedule(projectId);
 
   const handleImport = async () => {
     if (!scheduleText.trim()) {
@@ -52,7 +52,7 @@ export function ImportScheduleDialog({ projectId }: ImportScheduleDialogProps) {
     try {
       const result = await parseSchedule({ scheduleText });
       if (result.tasks && result.tasks.length > 0) {
-        addMultipleTasks(result.tasks);
+        onTasksImported(result.tasks);
         toast({
           title: 'Import Successful',
           description: `${result.tasks.length} tasks have been added to your schedule.`,
