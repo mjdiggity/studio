@@ -114,11 +114,6 @@ export default function ProjectContractPage() {
               {/* Column 1: Project Details */}
               <div className="space-y-2">
                 <h3 className="px-3 text-sm font-semibold text-muted-foreground">Project Details</h3>
-                 <StatListItem
-                    label="Client"
-                    value={project.client}
-                    icon={<User className="h-5 w-5" />}
-                 />
                  {project.address && (
                     <StatListItem
                         label="Address"
