@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { format, isValid } from 'date-fns';
 
 interface EditClaimFormProps {
   claim: Claim;
@@ -50,6 +51,21 @@ const ContractSummary = ({ project, variations, claim, totals, allClaims }: { pr
     const gstOnThisClaim = (totals.thisPeriod - retentionOnThisClaim) * 0.10;
     const totalForThisClaim = (totals.thisPeriod - retentionOnThisClaim) + gstOnThisClaim;
 
+    const lastApprovedClaim = useMemo(() => {
+        return allClaims
+        .filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo)
+        .sort((a, b) => b.claimNo - a.claimNo)[0];
+    }, [allClaims, claim.claimNo]);
+
+    const lastApprovedClaimDate = lastApprovedClaim && isValid(new Date(lastApprovedClaim.claimDate))
+        ? format(new Date(lastApprovedClaim.claimDate), 'dd/MM/yyyy')
+        : null;
+
+    const thisClaimDate = isValid(new Date(claim.claimDate))
+        ? format(new Date(claim.claimDate), 'dd/MM/yyyy')
+        : null;
+
+
     return (
         <div className="mb-6 rounded-lg border">
             <Table>
@@ -57,8 +73,14 @@ const ContractSummary = ({ project, variations, claim, totals, allClaims }: { pr
                     <TableRow>
                         <TableHead className='min-w-[200px]'></TableHead>
                         <TableHead className="text-right">Contract</TableHead>
-                        <TableHead className="text-right">Previously Approved</TableHead>
-                        <TableHead className="text-right">This Claim</TableHead>
+                        <TableHead className="text-right">
+                            Previously Approved
+                             {lastApprovedClaimDate && <div className='text-xs font-normal text-muted-foreground'>{lastApprovedClaimDate}</div>}
+                        </TableHead>
+                        <TableHead className="text-right">
+                            This Claim
+                            {thisClaimDate && <div className='text-xs font-normal text-muted-foreground'>{thisClaimDate}</div>}
+                        </TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -146,14 +168,18 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const [localClaimItems, setLocalClaimItems] = useState<ClaimItem[]>([]);
 
   useEffect(() => {
+    // This effect runs when the component mounts or when dependencies change.
+    // It initializes the local state for editing the claim items.
     if (allClaims.length > 0 && allClaimableItems.length > 0) {
         setLocalClaimItems(
             allClaimableItems.map(item => {
                 const existingClaimItem = initialClaim.claimItems?.find(ci => ci.id === item.id);
+                // If an item for this SOV/Variation already exists in the current draft claim, use it.
                 if (existingClaimItem) return existingClaimItem;
 
+                // Otherwise, create a new one, calculating the 'previous' amount.
                 const previouslyClaimedValue = getPreviouslyClaimedValue(item.id);
-                const totalCompleted = previouslyClaimedValue;
+                const totalCompleted = previouslyClaimedValue; // Initially, total completed is just what was previously claimed.
                 const percentage = item.value > 0 ? (totalCompleted / item.value) * 100 : 0;
 
                 return {
@@ -162,13 +188,26 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
                     descriptionOfWork: item.description,
                     total: item.value,
                     previous: previouslyClaimedValue,
-                    thisPeriod: 0,
+                    thisPeriod: 0, // This starts at 0 for the new claim.
                     totalCompleted: totalCompleted,
                     percentage: percentage,
                     balance: item.value - totalCompleted,
                 };
             })
         );
+    } else if (allClaimableItems.length > 0) {
+        // Fallback for first claim where allClaims might be empty initially
+        setLocalClaimItems(allClaimableItems.map(item => ({
+            id: item.id,
+            claimId: initialClaim.id,
+            descriptionOfWork: item.description,
+            total: item.value,
+            previous: 0,
+            thisPeriod: 0,
+            totalCompleted: 0,
+            percentage: 0,
+            balance: item.value,
+        })));
     }
   }, [allClaimableItems, allClaims, initialClaim, getPreviouslyClaimedValue]);
 
@@ -190,7 +229,11 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         const itemMaster = allClaimableItems.find(i => i.id === localItem.id);
         if (!itemMaster) return localItem; // Should not happen
 
-        const percentage = localItem.percentage === undefined ? (localItem.previous / itemMaster.value * 100 || 0) : localItem.percentage;
+        // Use the raw percentage from the input if it exists, otherwise calculate from previous values
+        const percentage = localItem.percentage === undefined 
+            ? (localItem.total > 0 ? (localItem.totalCompleted / localItem.total) * 100 : 0)
+            : localItem.percentage;
+
         const newTotalCompleted = (itemMaster.value * percentage) / 100;
         const thisPeriodValue = Math.max(0, newTotalCompleted - localItem.previous);
         const finalTotalCompleted = localItem.previous + thisPeriodValue;
@@ -230,6 +273,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
 
   const handleSave = (newStatus: 'Draft' | 'Approved') => {
     const updatedClaimItems = processedItems.map(item => {
+        // Recalculate final percentage based on the definite totalCompleted value
         const finalPercentage = item.total > 0 ? (item.totalCompleted / item.total) * 100 : 0;
         return {
             id: item.id,
@@ -239,7 +283,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
             previous: item.previous,
             thisPeriod: item.thisPeriod,
             totalCompleted: item.totalCompleted,
-            percentage: finalPercentage,
+            percentage: finalPercentage, // Save the calculated, non-raw percentage
             balance: item.balance
         }
     });
