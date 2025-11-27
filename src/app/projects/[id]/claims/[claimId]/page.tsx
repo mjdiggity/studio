@@ -5,17 +5,10 @@ import type { Claim, Project, Variation } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
 
-const mockClaims: Claim[] = [
-    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'sov-1', claimId: 'claim-1', descriptionOfWork: 'Site Mobilization', total: 25000, previous: 0, thisPeriod: 25000, totalCompleted: 25000, percentage: 100, balance: 0 }, { id: 'sov-2', claimId: 'claim-1', descriptionOfWork: 'Excavation & Earthwork', total: 75000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, percentage: 66.67, balance: 25000 } ], retentionPercentage: 5 },
-    { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [], retentionPercentage: 5 },
-];
-
 const mockProjects: Project[] = [
   { id: 'project-1', name: 'Downtown Tower', client: 'Acme Corporation', startDate: '2024-01-15', finishDate: '2025-06-30', contractTotal: 50000000, companyId: 'mock-company' },
-];
-
-const mockVariations: Variation[] = [
-    { id: 'v1', projectId: 'project-1', voNo: 'VO1', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
+  { id: 'project-2', name: 'Suburban Mall', client: 'Global Retail Inc.', startDate: '2023-08-01', finishDate: '2024-12-20', contractTotal: 75000000, companyId: 'mock-company' },
+  { id: 'project-3', name: 'Coastal Bridge', client: 'City Infrastructure', startDate: '2022-03-10', finishDate: '2024-09-01', contractTotal: 120000000, companyId: 'mock-company' },
 ];
 
 export default function ClaimDetailsPage() {
@@ -29,20 +22,24 @@ export default function ClaimDetailsPage() {
 
 
     useEffect(() => {
+        // FIX: Only fetch claims from localStorage to ensure newly created ones are found.
         const savedClaimsRaw = localStorage.getItem(`claims_${projectId}`);
-        const allClaims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : mockClaims.filter(c => c.projectId === projectId);
+        const allClaims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
         
         const foundClaim = allClaims.find((c: Claim) => c.id === claimId);
         setClaim(foundClaim || null);
 
-        const foundProject = mockProjects.find(p => p.id === projectId);
+        // Fetch project from localStorage as well for consistency
+        const savedProjectsRaw = localStorage.getItem('projects');
+        const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : mockProjects;
+        const foundProject = allProjects.find((p: Project) => p.id === projectId);
         setProject(foundProject || null);
         
         // Fetch variations from localStorage to get the latest status
         const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
         const allVariations = savedVariationsRaw
           ? JSON.parse(savedVariationsRaw)
-          : mockVariations.filter(v => v.projectId === projectId);
+          : [];
         setVariations(allVariations);
 
     }, [claimId, projectId]);
