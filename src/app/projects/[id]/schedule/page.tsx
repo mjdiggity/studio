@@ -43,7 +43,7 @@ export default function ProjectSchedulePage() {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Schedule of Tasks</CardTitle>
+          <CardTitle>Construction Schedule</CardTitle>
           <div className='flex gap-2'>
             <ImportScheduleDialog projectId={projectId} />
             <AddScheduleItemForm projectId={projectId}>

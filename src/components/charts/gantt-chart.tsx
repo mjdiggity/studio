@@ -34,7 +34,8 @@ export function GanttChart({
     let currentDate = new Date(startDate);
     while (currentDate <= endDate) {
       monthArray.push(new Date(currentDate));
-      currentDate = addDays(currentDate, 30); // Approximate month
+      currentDate.setMonth(currentDate.getMonth() + 1);
+      currentDate.setDate(1);
     }
     return monthArray;
   }, [startDate, endDate]);
@@ -58,13 +59,12 @@ export function GanttChart({
                 const left =
                 (differenceInDays(monthStart, startDate) / totalDays) * 100;
                 return (
-                <div
-                    key={index}
-                    className="absolute text-center text-xs text-muted-foreground"
-                    style={{ left: `${left}%` }}
-                >
-                    {format(month, 'MMM yy')}
-                </div>
+                  <div key={index} style={{ left: `${left}%`}} className="absolute h-full top-0">
+                    <div className="absolute text-center text-xs text-muted-foreground">
+                        {format(month, 'MMM yy')}
+                    </div>
+                    <div className="h-full w-px bg-border -ml-px mt-8"></div>
+                  </div>
                 );
             })}
           </div>
@@ -102,8 +102,8 @@ export function GanttChart({
               </div>
               <div className="relative h-full w-full border-l">
                 <div
-                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm bg-muted flex items-center"
-                  style={{ left: `${left}%`, width: `${width}%` }}
+                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm flex items-center"
+                  style={{ left: `${left}%`, width: `${width}%`, backgroundColor: '#5C5C5C' }}
                   title={`${task.name}: ${format(
                     taskStart,
                     'dd/MM/yy'
