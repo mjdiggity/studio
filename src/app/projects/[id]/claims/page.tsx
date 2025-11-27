@@ -19,12 +19,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { useParams, notFound } from 'next/navigation';
-import { PlusCircle, Settings, Download, Edit } from 'lucide-react';
+import { PlusCircle, Settings, Download, Edit, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim, ClaimItem, Project, Variation } from '@/lib/types';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { AddClaimForm } from '@/components/claims/add-claim-form';
 import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
+import { generateClaimPdf } from '@/lib/generate-claim-pdf';
 
 
 const mockClaims: Claim[] = [
@@ -42,6 +43,7 @@ export default function ProjectClaimsPage() {
   const [project, setProject] = useState<Project | null>(null);
   const [variations, setVariations] = useState<Variation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState<string | null>(null);
 
   useEffect(() => {
     const savedProjectsRaw = localStorage.getItem('projects');
@@ -109,6 +111,18 @@ export default function ProjectClaimsPage() {
     );
     return acc + totalClaimedInThisClaim;
   }, 0);
+  
+  const handleGeneratePdf = useCallback(async (claim: Claim) => {
+    if (!project) return;
+    setIsGeneratingPdf(claim.id);
+    try {
+        await generateClaimPdf(project, claim);
+    } catch (error) {
+        console.error("Failed to generate PDF", error);
+    } finally {
+        setIsGeneratingPdf(null);
+    }
+  }, [project]);
 
   if (isLoading || !project) {
     return <div>Loading claims...</div>;
@@ -171,6 +185,8 @@ export default function ProjectClaimsPage() {
               }
               const balanceToClaim = revisedContractTotal - cumulativeClaimed;
               
+              const isGenerating = isGeneratingPdf === claim.id;
+
               return (
                 <TableRow key={claim.id}>
                   <TableCell className="font-medium">{formatClaimNo(claim.claimNo)}</TableCell>
@@ -199,13 +215,17 @@ export default function ProjectClaimsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    
+                    {claim.status === 'Draft' ? (
                         <Link href={`/projects/${projectId}/claims/${claim.id}`}>
-                            <Button variant="ghost" size="icon">
-                                {claim.status === 'Draft' ? <Edit className="h-4 w-4" /> : <Download className="h-4 w-4" />}
+                            <Button variant="ghost" size="icon" disabled={isGenerating}>
+                                <Edit className="h-4 w-4" />
                             </Button>
                         </Link>
-                    
+                    ) : (
+                        <Button variant="ghost" size="icon" onClick={() => handleGeneratePdf(claim)} disabled={isGenerating}>
+                            {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                        </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               );
