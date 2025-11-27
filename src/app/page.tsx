@@ -71,7 +71,7 @@ export default function DashboardPage() {
         );
 
         const claimedOnProject = projectClaims.reduce((sum, claim) => {
-          return (
+           return (
             sum +
             (claim.claimItems?.reduce(
               (itemSum, item) => itemSum + item.thisPeriod,
@@ -207,10 +207,10 @@ export default function DashboardPage() {
       </div>
 
        <Card>
-        <CardHeader>
-          <CardTitle>Overall Progress</CardTitle>
+        <CardHeader className="p-4">
+          <CardTitle className="text-lg">Overall Progress</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4 pt-0">
           <div className="flex items-center gap-4">
             <Progress value={overallPercentage} className="h-2" />
             <span className="font-bold text-lg">{`${overallPercentage.toFixed(1)}%`}</span>

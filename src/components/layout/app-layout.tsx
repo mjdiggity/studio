@@ -22,9 +22,25 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Button } from '../ui/button';
+import { useState, useEffect } from 'react';
+import Image from 'next/image';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    // This effect runs on the client, where localStorage is available.
+    try {
+      const savedSettings = localStorage.getItem('companySettings');
+      if (savedSettings) {
+        const settings = JSON.parse(savedSettings);
+        setLogoUrl(settings.logoPreview || null);
+      }
+    } catch (error) {
+      console.error("Failed to parse settings from localStorage", error);
+    }
+  }, []); // Empty dependency array ensures this runs once on mount
 
   const navItems = [
     { href: '/', icon: <Home />, label: 'Dashboard' },
@@ -35,7 +51,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     <SidebarProvider>
       <Sidebar>
         <SidebarHeader>
-          <Logo />
+          {logoUrl ? (
+             <div className="relative h-10 w-40">
+                <Image
+                    src={logoUrl}
+                    alt="Company Logo"
+                    fill
+                    className="object-contain"
+                />
+            </div>
+          ) : (
+            <Logo />
+          )}
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
