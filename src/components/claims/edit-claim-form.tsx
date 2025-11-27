@@ -284,7 +284,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
             <TableCell className="text-right">{formatCurrency(item.thisPeriod)}</TableCell>
             <TableCell className="text-right">{formatCurrency(item.totalCompleted)}</TableCell>
             <TableCell className="text-right">{formatCurrency(item.balance)}</TableCell>
-            <TableCell className="text-right w-[100px]">{item.balancePercentage.toFixed(2)}%</TableCell>
+            <TableCell className={cn("text-right w-[100px]", isOverclaimed && "text-destructive")}>{item.balancePercentage.toFixed(2)}%</TableCell>
             </TableRow>
         )
       })}
