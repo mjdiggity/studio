@@ -152,24 +152,28 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
     const item = allClaimableItems.find(i => i.id === itemId);
     if (!item) return;
 
-    const currentItem = getClaimItem(itemId, item.value, item.description);
-
     setClaimItems(prev => {
+        const currentItem = getClaimItem(itemId, item.value, item.description);
         const otherItems = prev.filter(i => i.id !== itemId);
+        
+        const newTotalCompleted = (item.value * percentage) / 100;
 
-        const totalCompletedFromPercentage = (item.value * percentage) / 100;
-        // Ensure that the new 'totalCompleted' is not less than what has been previously claimed.
-        const newTotalCompleted = Math.max(totalCompletedFromPercentage, currentItem.previous);
-        // Recalculate the percentage in case we had to enforce the minimum.
-        const newPercentage = item.value > 0 ? (newTotalCompleted / item.value) * 100 : 0;
-        const thisPeriodValue = newTotalCompleted - currentItem.previous;
-        const balance = item.value - newTotalCompleted;
+        // The value for this period cannot be negative.
+        // It's the new total completion minus what was previously claimed.
+        const thisPeriodValue = Math.max(0, newTotalCompleted - currentItem.previous);
+        
+        // Ensure total completed isn't less than what was already claimed.
+        const finalTotalCompleted = currentItem.previous + thisPeriodValue;
+        const balance = item.value - finalTotalCompleted;
+        
+        // The final percentage might be different from user input if 'previous' was higher
+        const finalPercentage = item.value > 0 ? (finalTotalCompleted / item.value) * 100 : 0;
 
         const updatedItem = {
             ...currentItem,
             thisPeriod: thisPeriodValue,
-            totalCompleted: newTotalCompleted,
-            percentage: newPercentage,
+            totalCompleted: finalTotalCompleted,
+            percentage: finalPercentage,
             balance,
         };
 
