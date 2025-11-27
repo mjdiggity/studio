@@ -132,13 +132,13 @@ export function EditScheduleItemForm({ task }: EditScheduleItemFormProps) {
              <FormField
               control={form.control}
               name="percentageComplete"
-              render={({ field: { onChange, ...fieldProps } }) => (
+              render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Percentage Complete: {percentageComplete}%</FormLabel>
+                  <FormLabel>Percentage Complete: {field.value}%</FormLabel>
                   <FormControl>
                      <Slider
-                        {...fieldProps}
-                        onValueChange={(value) => onChange(value[0])}
+                        value={[field.value]}
+                        onValueChange={(value) => field.onChange(value[0])}
                         defaultValue={[task.percentageComplete]}
                         max={100}
                         step={1}
