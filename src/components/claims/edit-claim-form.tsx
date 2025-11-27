@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import type { Claim, SovItem, ClaimItem, Project, Variation } from '@/lib/types';
 import { useSov } from '@/hooks/use-sov';
 import { Button } from '@/components/ui/button';
