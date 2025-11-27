@@ -43,6 +43,16 @@ export const useSchedule = (projectId: string) => {
     ]);
   };
 
+  const addMultipleTasks = (newTasks: Omit<ScheduleItem, 'id' | 'projectId' | 'percentageComplete'>[]) => {
+    const tasksToAdd = newTasks.map(task => ({
+      ...task,
+      id: `task-${Date.now()}-${Math.random()}`,
+      projectId,
+      percentageComplete: 0
+    }));
+    setTasks(prev => [...prev, ...tasksToAdd]);
+  }
+
   const updateTask = (taskId: string, updates: Partial<ScheduleItem>) => {
     setTasks((prev) =>
       prev.map((task) =>
@@ -55,5 +65,5 @@ export const useSchedule = (projectId: string) => {
     setTasks((prev) => prev.filter((task) => task.id !== taskId));
   };
 
-  return { tasks, addTask, updateTask, deleteTask };
+  return { tasks, addTask, addMultipleTasks, updateTask, deleteTask };
 };

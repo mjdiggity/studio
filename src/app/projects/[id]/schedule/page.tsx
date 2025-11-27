@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { GanttChart } from '@/components/charts/gantt-chart';
-import { Upload, PlusCircle, Trash2 } from 'lucide-react';
+import { PlusCircle, Trash2 } from 'lucide-react';
 import { notFound, useParams } from 'next/navigation';
 import type { Project } from '@/lib/types';
 import { useEffect, useState } from 'react';
@@ -34,6 +34,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { ImportScheduleDialog } from '@/components/schedule/import-schedule-dialog';
 
 
 export default function ProjectSchedulePage() {
@@ -66,10 +67,7 @@ export default function ProjectSchedulePage() {
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Schedule of Tasks</CardTitle>
           <div className='flex gap-2'>
-            <Button variant="outline">
-              <Upload className="mr-2 h-4 w-4" />
-              Import from MS Project
-            </Button>
+            <ImportScheduleDialog projectId={projectId} />
             <AddScheduleItemForm projectId={projectId}>
               <Button>
                 <PlusCircle className="mr-2 h-4 w-4" />
