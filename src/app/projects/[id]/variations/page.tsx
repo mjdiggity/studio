@@ -13,6 +13,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableFooter,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -77,6 +78,12 @@ export default function ProjectVariationsPage() {
       .filter(n => !isNaN(n))
       .reduce((max, num) => Math.max(max, num), 0);
     return `VO-${String(lastVoNum + 1).padStart(2, '0')}`;
+  }, [projectVariations]);
+
+  const approvedTotal = useMemo(() => {
+    return projectVariations
+        .filter(v => v.status === 'Approved')
+        .reduce((sum, v) => sum + v.value, 0);
   }, [projectVariations]);
 
 
@@ -147,6 +154,13 @@ export default function ProjectVariationsPage() {
               </TableRow>
             ))}
           </TableBody>
+          <TableFooter>
+            <TableRow>
+                <TableCell colSpan={2} className="font-bold text-right">Total Approved</TableCell>
+                <TableCell className="text-right font-bold">{formatCurrency(approvedTotal)}</TableCell>
+                <TableCell colSpan={3}></TableCell>
+            </TableRow>
+          </TableFooter>
         </Table>
          ) : (
             <div className="flex flex-col items-center justify-center rounded-md border border-dashed p-12 text-center">
