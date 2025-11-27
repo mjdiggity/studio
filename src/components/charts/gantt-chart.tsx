@@ -1,4 +1,3 @@
-
 'use client';
 import { useSchedule } from '@/hooks/use-schedule';
 import { format, isValid, eachMonthOfInterval, startOfMonth, endOfMonth, differenceInDays, addDays } from 'date-fns';
@@ -136,11 +135,11 @@ export function GanttChart({
                                 }}
                             >
                                 <div 
-                                    className="h-full rounded bg-[#989898]/50 relative"
+                                    className="h-full rounded bg-[#F58220]/50 relative"
                                     title={`${task.name}: ${task.percentageComplete}%`}
                                 >
                                     <div
-                                    className="h-full rounded bg-[#989898]"
+                                    className="h-full rounded bg-[#F58220]"
                                     style={{ width: `${task.percentageComplete}%` }}
                                     />
                                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-medium text-white mix-blend-difference whitespace-nowrap overflow-hidden pr-2">
