@@ -9,7 +9,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { Separator } from '../ui/separator';
 import { cn } from '@/lib/utils';
 
 interface EditClaimFormProps {
@@ -35,69 +34,71 @@ const ContractSummary = ({ project, variations, claim, totals, allClaims }: { pr
     }, [variations]);
 
     const revisedContractValue = project.contractTotal + approvedVariationsTotal;
-    const gstValue = (totals.thisPeriod * 0.10); 
-    
-    const retentionHeldThisClaim = totals.thisPeriod * (claim.retentionPercentage / 100);
-    const totalLessRetentionThisClaim = totals.thisPeriod - retentionHeldThisClaim;
-    const previousClaimsTotal = allClaims
-      .filter(c => c.claimNo < claim.claimNo && c.status === 'Approved')
-      .reduce((acc, c) => acc + (c.claimItems || []).reduce((itemAcc, item) => itemAcc + item.thisPeriod, 0), 0);
 
-    const claimAmountDue = totalLessRetentionThisClaim;
-    const totalCompletedAndCertified = previousClaimsTotal + totals.thisPeriod;
-    const balanceToFinish = revisedContractValue - totalCompletedAndCertified;
+    const previousClaimsValue = useMemo(() => {
+        return allClaims
+        .filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo)
+        .flatMap(c => c.claimItems || [])
+        .reduce((sum, ci) => sum + (ci.thisPeriod || 0), 0);
+    }, [allClaims, claim.claimNo]);
+
+    const retentionOnPrevious = previousClaimsValue * (claim.retentionPercentage / 100);
+    const retentionOnThisClaim = totals.thisPeriod * (claim.retentionPercentage / 100);
+    const totalRetention = retentionOnPrevious + retentionOnThisClaim;
+
+    const gstOnThisClaim = (totals.thisPeriod - retentionOnThisClaim) * 0.10;
+    const totalForThisClaim = (totals.thisPeriod - retentionOnThisClaim) + gstOnThisClaim;
 
     return (
-        <div className="mb-6 grid grid-cols-1 gap-x-8 gap-y-4 rounded-lg border p-4 md:grid-cols-2">
-            {/* Left Column */}
-            <div className='space-y-2 text-sm'>
-                 <div className="flex justify-between">
-                    <span className="text-muted-foreground">1. Original Contract Sum</span>
-                    <span>{formatCurrency(project.contractTotal)}</span>
-                </div>
-                 <div className="flex justify-between">
-                    <span className="text-muted-foreground">2. Approved Variations</span>
-                    <span>{formatCurrency(approvedVariationsTotal)}</span>
-                </div>
-                <Separator />
-                 <div className="flex justify-between font-semibold">
-                    <span>3. Revised Contract Sum</span>
-                    <span>{formatCurrency(revisedContractValue)}</span>
-                </div>
-                 <div className="flex justify-between mt-4">
-                    <span className="text-muted-foreground">4. Total Completed to Date</span>
-                    <span>{formatCurrency(totalCompletedAndCertified)}</span>
-                </div>
-                <div className="flex justify-between">
-                    <span className="text-muted-foreground">5. Balance to Finish</span>
-                    <span>{formatCurrency(balanceToFinish)}</span>
-                </div>
-            </div>
-            {/* Right Column */}
-            <div className='space-y-2 text-sm'>
-                <div className="flex justify-between font-semibold">
-                    <span>6. Value of Work This Claim</span>
-                    <span>{formatCurrency(totals.thisPeriod)}</span>
-                </div>
-                 <div className="flex justify-between">
-                    <span className="text-muted-foreground">7. Retention ({claim.retentionPercentage}%)</span>
-                    <span>({formatCurrency(retentionHeldThisClaim)})</span>
-                </div>
-                <Separator />
-                <div className="flex justify-between font-semibold">
-                    <span>8. Claim Less Retention</span>
-                    <span>{formatCurrency(totalLessRetentionThisClaim)}</span>
-                </div>
-                 <div className="flex justify-between">
-                    <span className="text-muted-foreground">9. Add GST (10%)</span>
-                     <span>{formatCurrency(gstValue)}</span>
-                </div>
-                <Separator />
-                <div className="flex justify-between font-bold text-base">
-                    <span>10. Amount Due This Claim</span>
-                    <span>{formatCurrency(claimAmountDue + gstValue)}</span>
-                </div>
-            </div>
+        <div className="mb-6 rounded-lg border">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead className='min-w-[200px]'></TableHead>
+                        <TableHead className="text-right">Contract</TableHead>
+                        <TableHead className="text-right">Previously Approved</TableHead>
+                        <TableHead className="text-right">This Claim</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow>
+                        <TableCell className='font-medium'>Original Contract</TableCell>
+                        <TableCell className="text-right">{formatCurrency(project.contractTotal)}</TableCell>
+                        <TableCell></TableCell>
+                        <TableCell></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell className='font-medium'>Approved Variations</TableCell>
+                        <TableCell className="text-right">{formatCurrency(approvedVariationsTotal)}</TableCell>
+                        <TableCell></TableCell>
+                        <TableCell></TableCell>
+                    </TableRow>
+                    <TableRow className="font-semibold bg-muted/30">
+                        <TableCell>Revised Contract</TableCell>
+                        <TableCell className="text-right">{formatCurrency(revisedContractValue)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(previousClaimsValue)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(totals.thisPeriod)}</TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell className='font-medium'>Cash Retention ({claim.retentionPercentage}%)</TableCell>
+                        <TableCell className="text-right">({formatCurrency(totalRetention)})</TableCell>
+                        <TableCell className="text-right">({formatCurrency(retentionOnPrevious)})</TableCell>
+                        <TableCell className="text-right">({formatCurrency(retentionOnThisClaim)})</TableCell>
+                    </TableRow>
+                     <TableRow>
+                        <TableCell className='font-medium'>GST (10%)</TableCell>
+                        <TableCell></TableCell>
+                        <TableCell></TableCell>
+                        <TableCell className="text-right">{formatCurrency(gstOnThisClaim)}</TableCell>
+                    </TableRow>
+                    <TableRow className="font-bold text-base bg-muted/50">
+                        <TableCell>TOTAL</TableCell>
+                        <TableCell></TableCell>
+                        <TableCell></TableCell>
+                        <TableCell className="text-right">{formatCurrency(totalForThisClaim)}</TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
     );
 };
