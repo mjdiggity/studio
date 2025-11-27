@@ -50,9 +50,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
       <Sidebar>
-        <SidebarHeader>
+        <SidebarHeader className="pb-6">
           {logoUrl ? (
-             <div className="relative h-10 w-40">
+             <div className="relative h-14 w-48">
                 <Image
                     src={logoUrl}
                     alt="Company Logo"
