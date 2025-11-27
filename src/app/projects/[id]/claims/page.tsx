@@ -18,7 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, notFound } from 'next/navigation';
 import { PlusCircle, Settings, Download, Edit } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Claim, ClaimItem, Project, Variation } from '@/lib/types';
@@ -30,6 +30,8 @@ import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
 const mockClaims: Claim[] = [
     { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, balance: 0 }], retentionPercentage: 5 },
     { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [ { id: 'ci-2', claimId: 'claim-2', descriptionOfWork: 'Foundations', total: 100000, previous: 0, thisPeriod: 75000, totalCompleted: 75000, percentage: 75, balance: 25000 }], retentionPercentage: 5 },
+    { id: 'claim-3', projectId: 'project-3', claimNo: 1, claimPeriodFrom: '2023-01-01', claimPeriodTo: '2023-01-31', claimDate: '2023-02-05', status: 'Approved', claimItems: [ { id: 'ci-3', claimId: 'claim-3', descriptionOfWork: 'Piling Works', total: 2000000, previous: 0, thisPeriod: 1500000, totalCompleted: 1500000, balance: 500000 }], retentionPercentage: 5 },
+
 ];
 
 
