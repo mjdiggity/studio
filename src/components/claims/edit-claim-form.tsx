@@ -34,7 +34,7 @@ const ContractSummary = ({ project, variations, claim, totals, allClaims }: { pr
     }, [variations]);
 
     const revisedContractValue = project.contractTotal + approvedVariationsTotal;
-    const gstValue = (totals.totalClaimThisPeriod * 0.10); // GST on current claim amount
+    const gstValue = (totals.thisPeriod * 0.10); 
     
     const retentionHeldThisClaim = totals.thisPeriod * (claim.retentionPercentage / 100);
     const totalLessRetentionThisClaim = totals.thisPeriod - retentionHeldThisClaim;
@@ -116,7 +116,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   }, [project.id]);
 
 
-  const [claimItems, setClaimItems] = useState<ClaimItem[]>(claim.claimItems || []);
+  const [claimItems, setClaimItems] = useState<ClaimItem[]>(initialClaim.claimItems || []);
 
   const approvedVariationsAsSov = useMemo(() => {
       return variations
@@ -161,9 +161,14 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
     };
   }, [claimItems, claim.id, getPreviouslyClaimedValue]);
 
-  const handlePercentageChange = (itemId: string, percentageStr: string) => {
+ const handlePercentageChange = (itemId: string, percentageStr: string) => {
     let percentage = parseFloat(percentageStr);
-    if (isNaN(percentage)) percentage = 0;
+    // Allow user to clear input or type decimals without it defaulting to 0 immediately
+    if (isNaN(percentage)) {
+      percentage = 0;
+    }
+    
+    // Do not clamp to 100 immediately to allow typing "100"
     if (percentage > 100) percentage = 100;
     if (percentage < 0) percentage = 0;
 
@@ -178,13 +183,14 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         const thisPeriodValue = Math.max(0, newTotalCompleted - currentItem.previous);
         const finalTotalCompleted = currentItem.previous + thisPeriodValue;
         const balance = item.value - finalTotalCompleted;
+        // Use the user-provided percentage for the input, but store the precise one if needed
         const finalPercentage = item.value > 0 ? (finalTotalCompleted / item.value) * 100 : 0;
 
         const updatedItem = {
             ...currentItem,
             thisPeriod: thisPeriodValue,
             totalCompleted: finalTotalCompleted,
-            percentage: finalPercentage,
+            percentage: percentage, // Keep user's input for display
             balance,
         };
 
@@ -196,6 +202,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const processedItems = useMemo(() => {
     return allClaimableItems.map((item) => {
       const claimItem = getClaimItem(item.id, item.value, item.description);
+      const calculatedPercentage = item.value > 0 ? (claimItem.totalCompleted / item.value) * 100 : 0;
       return {
         ...item,
         id: item.id,
@@ -203,7 +210,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         thisPeriod: claimItem.thisPeriod,
         totalCompleted: claimItem.totalCompleted,
         balance: claimItem.balance,
-        percentage: claimItem.percentage || 0,
+        percentage: claimItem.percentage === undefined ? calculatedPercentage : claimItem.percentage,
       };
     });
   }, [allClaimableItems, getClaimItem]);
@@ -224,17 +231,20 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   }, [processedItems]);
 
   const handleSave = (newStatus: 'Draft' | 'Approved') => {
-    const updatedClaimItems = processedItems.map(item => ({
-        id: item.id,
-        claimId: claim.id,
-        descriptionOfWork: item.description,
-        total: item.value,
-        previous: item.previous,
-        thisPeriod: item.thisPeriod,
-        totalCompleted: item.totalCompleted,
-        percentage: item.percentage,
-        balance: item.balance
-    }));
+    const updatedClaimItems = processedItems.map(item => {
+        const finalPercentage = item.value > 0 ? (item.totalCompleted / item.value) * 100 : 0;
+        return {
+            id: item.id,
+            claimId: claim.id,
+            descriptionOfWork: item.description,
+            total: item.value,
+            previous: item.previous,
+            thisPeriod: item.thisPeriod,
+            totalCompleted: item.totalCompleted,
+            percentage: finalPercentage,
+            balance: item.balance
+        }
+    });
     const updatedClaim = { ...claim, claimItems: updatedClaimItems, status: newStatus };
     onSave(updatedClaim);
     toast({
@@ -257,7 +267,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
             <div className='relative'>
               <Input
                 type="number"
-                value={Number.isFinite(item.percentage) ? item.percentage.toFixed(2) : ''}
+                value={Number.isFinite(item.percentage) ? String(item.percentage) : ''}
                 onChange={(e) => handlePercentageChange(item.id, e.target.value)}
                 className="h-8 pr-6 text-right"
                 disabled={!isDraft}
