@@ -27,7 +27,7 @@ const formatCurrency = (value: number) =>
   
 const formatClaimNo = (num: number) => `PC-${String(num).padStart(2, '0')}`;
 
-const ContractSummary = ({ project, variations, claim, totals, allClaims }: { project: Project; variations: Variation[]; claim: Claim; totals: any, allClaims: Claim[] }) => {
+const ContractSummary = ({ project, variations, claim, totals, allClaims, processedItems, sovItems, approvedVariationsAsSov }: { project: Project; variations: Variation[]; claim: Claim; totals: any, allClaims: Claim[], processedItems: any[], sovItems: SovItem[], approvedVariationsAsSov: any[] }) => {
     const approvedVariationsTotal = useMemo(() => {
         return variations
             .filter(v => v.status === 'Approved')
@@ -36,35 +36,53 @@ const ContractSummary = ({ project, variations, claim, totals, allClaims }: { pr
 
     const revisedContractValue = project.contractTotal + approvedVariationsTotal;
 
-    const previousClaimsValue = useMemo(() => {
-        return allClaims
-        .filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo)
-        .flatMap(c => c.claimItems || [])
-        .reduce((sum, ci) => sum + (ci.thisPeriod || 0), 0);
-    }, [allClaims, claim.claimNo]);
+    const {
+        previousOriginal,
+        previousVariations,
+        thisClaimOriginal,
+        thisClaimVariations
+    } = useMemo(() => {
+        const result = {
+            previousOriginal: 0,
+            previousVariations: 0,
+            thisClaimOriginal: 0,
+            thisClaimVariations: 0
+        };
+
+        const previousClaimItems = allClaims
+            .filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo)
+            .flatMap(c => c.claimItems || []);
+
+        const isSovItem = (id: string) => sovItems.some(si => si.id === id);
+        const isVariationItem = (id: string) => approvedVariationsAsSov.some(v => v.id === id);
+
+        previousClaimItems.forEach(item => {
+            if (isSovItem(item.id)) {
+                result.previousOriginal += item.thisPeriod || 0;
+            } else if (isVariationItem(item.id)) {
+                result.previousVariations += item.thisPeriod || 0;
+            }
+        });
+
+        processedItems.forEach(item => {
+             if (isSovItem(item.id)) {
+                result.thisClaimOriginal += item.thisPeriod || 0;
+            } else if (isVariationItem(item.id)) {
+                result.thisClaimVariations += item.thisPeriod || 0;
+            }
+        });
+
+        return result;
+    }, [allClaims, claim.claimNo, processedItems, sovItems, approvedVariationsAsSov]);
+
+    const previousClaimsValue = previousOriginal + previousVariations;
 
     const retentionOnPrevious = previousClaimsValue * (claim.retentionPercentage / 100);
     const retentionOnThisClaim = totals.thisPeriod * (claim.retentionPercentage / 100);
-    const totalRetention = retentionOnPrevious + retentionOnThisClaim;
-
+    
     const revisedContractPlusPrevious = previousClaimsValue + totals.thisPeriod;
     const gstOnThisClaim = (totals.thisPeriod - retentionOnThisClaim) * 0.10;
     const totalForThisClaim = (totals.thisPeriod - retentionOnThisClaim) + gstOnThisClaim;
-
-    const lastApprovedClaim = useMemo(() => {
-        return allClaims
-        .filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo)
-        .sort((a, b) => b.claimNo - a.claimNo)[0];
-    }, [allClaims, claim.claimNo]);
-
-    const lastApprovedClaimDate = lastApprovedClaim && isValid(new Date(lastApprovedClaim.claimDate))
-        ? format(new Date(lastApprovedClaim.claimDate), 'dd/MM/yyyy')
-        : null;
-
-    const thisClaimDate = isValid(new Date(claim.claimDate))
-        ? format(new Date(claim.claimDate), 'dd/MM/yyyy')
-        : null;
-
 
     return (
         <div className="mb-6 rounded-lg border">
@@ -73,28 +91,22 @@ const ContractSummary = ({ project, variations, claim, totals, allClaims }: { pr
                     <TableRow>
                         <TableHead className='min-w-[200px]'></TableHead>
                         <TableHead className="text-right">Contract</TableHead>
-                        <TableHead className="text-right">
-                            Previously Approved
-                             {lastApprovedClaimDate && <div className='text-xs font-normal text-muted-foreground'>{lastApprovedClaimDate}</div>}
-                        </TableHead>
-                        <TableHead className="text-right">
-                            This Claim
-                            {thisClaimDate && <div className='text-xs font-normal text-muted-foreground'>{thisClaimDate}</div>}
-                        </TableHead>
+                        <TableHead className="text-right">Previously Approved</TableHead>
+                        <TableHead className="text-right">This Claim</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     <TableRow>
                         <TableCell className='font-medium'>Original Contract</TableCell>
                         <TableCell className="text-right">{formatCurrency(project.contractTotal)}</TableCell>
-                        <TableCell></TableCell>
-                        <TableCell></TableCell>
+                        <TableCell className="text-right">{formatCurrency(previousOriginal)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(thisClaimOriginal)}</TableCell>
                     </TableRow>
                     <TableRow>
                         <TableCell className='font-medium'>Approved Variations</TableCell>
                         <TableCell className="text-right">{formatCurrency(approvedVariationsTotal)}</TableCell>
-                        <TableCell></TableCell>
-                        <TableCell></TableCell>
+                        <TableCell className="text-right">{formatCurrency(previousVariations)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(thisClaimVariations)}</TableCell>
                     </TableRow>
                     <TableRow className="font-semibold bg-muted/30">
                         <TableCell>Revised Contract</TableCell>
@@ -350,7 +362,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         <CardTitle>Edit Claim {formatClaimNo(claim.claimNo)}</CardTitle>
       </CardHeader>
       <CardContent>
-        <ContractSummary project={project} variations={variations} claim={claim} totals={totals} allClaims={allClaims} />
+        <ContractSummary project={project} variations={variations} claim={claim} totals={totals} allClaims={allClaims} processedItems={processedItems} sovItems={sovItems} approvedVariationsAsSov={approvedVariationsAsSov} />
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -407,3 +419,5 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
     </Card>
   );
 }
+
+    
