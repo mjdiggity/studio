@@ -129,7 +129,7 @@ export function GanttChart({
               </div>
               <div className="relative h-full w-full border-l">
                 <div
-                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm flex items-center bg-muted"
+                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm flex items-center bg-[#989898]/50"
                   style={{ left: `${left}%`, width: `${width}%` }}
                   title={`${task.name}: ${format(
                     taskStart,

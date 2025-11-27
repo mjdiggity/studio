@@ -78,7 +78,7 @@ export function EditScheduleItemForm({ task }: EditScheduleItemFormProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon">
+        <Button variant="ghost" size="icon" className="text-muted-foreground opacity-70 hover:opacity-100">
           <Edit className="h-4 w-4" />
         </Button>
       </DialogTrigger>
