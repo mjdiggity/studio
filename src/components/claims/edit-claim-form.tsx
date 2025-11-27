@@ -146,40 +146,37 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const handlePercentageChange = (itemId: string, percentageStr: string) => {
     let percentage = parseFloat(percentageStr);
     if (isNaN(percentage)) percentage = 0;
-    
+    if (percentage > 100) percentage = 100;
+    if (percentage < 0) percentage = 0;
+
     const item = allClaimableItems.find(i => i.id === itemId);
     if (!item) return;
-    
-    const currentItem = getClaimItem(itemId, item.value, item.description);
-    const alreadyClaimedPercentage = item.value > 0 ? (currentItem.previous / item.value) * 100 : 0;
-    
-    if (percentage < alreadyClaimedPercentage) {
-        percentage = alreadyClaimedPercentage;
-    }
-    if (percentage > 100) {
-        percentage = 100;
-    }
 
+    const currentItem = getClaimItem(itemId, item.value, item.description);
 
     setClaimItems(prev => {
         const otherItems = prev.filter(i => i.id !== itemId);
 
         const totalCompletedFromPercentage = (item.value * percentage) / 100;
-        const thisPeriodValue = Math.max(0, totalCompletedFromPercentage - currentItem.previous);
-        const totalCompleted = currentItem.previous + thisPeriodValue;
-        const balance = item.value - totalCompleted;
+        // Ensure that the new 'totalCompleted' is not less than what has been previously claimed.
+        const newTotalCompleted = Math.max(totalCompletedFromPercentage, currentItem.previous);
+        // Recalculate the percentage in case we had to enforce the minimum.
+        const newPercentage = item.value > 0 ? (newTotalCompleted / item.value) * 100 : 0;
+        const thisPeriodValue = newTotalCompleted - currentItem.previous;
+        const balance = item.value - newTotalCompleted;
 
         const updatedItem = {
             ...currentItem,
             thisPeriod: thisPeriodValue,
-            totalCompleted,
-            percentage,
+            totalCompleted: newTotalCompleted,
+            percentage: newPercentage,
             balance,
         };
 
         return [...otherItems, updatedItem];
     });
-  };
+};
+
 
   const processedItems = useMemo(() => {
     return allClaimableItems.map((item) => {
