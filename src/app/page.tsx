@@ -180,7 +180,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Dashboard">
+      <PageHeader title="">
         <AddProjectForm onProjectAdded={addProject}>
           <Button>
             <PlusCircle className="mr-2 h-4 w-4" />
@@ -212,7 +212,7 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent>
           <div className="flex items-center gap-4">
-            <Progress value={overallPercentage} className="h-3" />
+            <Progress value={overallPercentage} className="h-2" />
             <span className="font-bold text-lg">{`${overallPercentage.toFixed(1)}%`}</span>
           </div>
            <div className="mt-2 text-sm text-muted-foreground">
@@ -230,62 +230,66 @@ export default function DashboardPage() {
                 project.id
               );
               return (
-                <Card
-                  key={project.id}
-                  className="flex h-full flex-col justify-between overflow-hidden transition-all hover:shadow-md"
-                >
-                  <div>
-                    <CardHeader className="p-0">
-                      <div className="relative h-48 w-full">
-                        <Image
-                          src={
-                            project.logoUrl ||
-                            `https://picsum.photos/seed/${project.id}/600/400`
-                          }
-                          alt={project.name}
-                          fill
-                          className="object-cover"
-                          data-ai-hint={'construction building'}
-                        />
-                         <Button
-                          size="sm"
-                          variant="secondary"
-                          className="absolute right-2 top-2"
-                          onClick={() => triggerFileUpload(project.id)}
-                        >
-                          <Upload className="mr-2 h-4 w-4" />
-                          Image
-                        </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="p-4">
-                      <CardTitle className="mb-1 text-xl">
-                        {project.name}
-                      </CardTitle>
-                      <p className="mb-4 text-sm text-muted-foreground">
-                        {project.client}
-                      </p>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                          <span className="font-medium">Revised Value:</span>
-                          <span>{`$${(revisedValue / 1000000).toFixed(
-                            2
-                          )}M`}</span>
+                <Link key={project.id} href={`/projects/${project.id}`} className="flex">
+                  <Card
+                    className="flex w-full h-full flex-col justify-between overflow-hidden transition-all hover:shadow-md"
+                  >
+                    <div>
+                      <CardHeader className="p-0">
+                        <div className="relative h-48 w-full">
+                          <Image
+                            src={
+                              project.logoUrl ||
+                              `https://picsum.photos/seed/${project.id}/600/400`
+                            }
+                            alt={project.name}
+                            fill
+                            className="object-cover"
+                            data-ai-hint={'construction building'}
+                          />
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="absolute right-2 top-2 h-8 w-8 rounded-full bg-black/30 text-white hover:bg-black/50"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                triggerFileUpload(project.id);
+                            }}
+                          >
+                            <Upload className="h-4 w-4" />
+                          </Button>
                         </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="font-medium">Claimed:</span>
-                          <span>{`$${(claimed / 1000000).toFixed(2)}M`}</span>
+                      </CardHeader>
+                      <CardContent className="p-4">
+                        <CardTitle className="mb-1 text-xl">
+                          {project.name}
+                        </CardTitle>
+                        <p className="mb-4 text-sm text-muted-foreground">
+                          {project.client}
+                        </p>
+                        <div className="space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <span className="font-medium">Revised Value:</span>
+                            <span>{`$${(revisedValue / 1000000).toFixed(
+                              2
+                            )}M`}</span>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <span className="font-medium">Claimed:</span>
+                            <span>{`$${(claimed / 1000000).toFixed(2)}M`}</span>
+                          </div>
                         </div>
-                      </div>
-                    </CardContent>
-                  </div>
-                  <CardFooter className="flex flex-col gap-2 p-4 pt-0">
-                    <Progress value={percentage} className="h-2" />
-                    <span className="w-full text-right text-xs font-semibold text-muted-foreground">{`${percentage.toFixed(
-                      1
-                    )}% Complete`}</span>
-                  </CardFooter>
-                </Card>
+                      </CardContent>
+                    </div>
+                    <CardFooter className="flex flex-col gap-2 p-4 pt-0">
+                      <Progress value={percentage} className="h-2" />
+                      <span className="w-full text-right text-xs font-semibold text-muted-foreground">{`${percentage.toFixed(
+                        1
+                      )}% Complete`}</span>
+                    </CardFooter>
+                  </Card>
+                </Link>
               );
             })}
           </div>
