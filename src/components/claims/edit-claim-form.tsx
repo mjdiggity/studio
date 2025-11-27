@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { Claim, SovItem, ClaimItem, Project, Variation } from '@/lib/types';
 import { useSov } from '@/hooks/use-sov';
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,7 @@ const formatCurrency = (value: number) =>
   
 const formatClaimNo = (num: number) => `PC-${String(num).padStart(2, '0')}`;
 
-const ContractSummary = ({ project, variations, claim, totals }: { project: Project; variations: Variation[]; claim: Claim, totals: any }) => {
+const ContractSummary = ({ project, variations, claim, totals, allClaims }: { project: Project; variations: Variation[]; claim: Claim; totals: any, allClaims: Claim[] }) => {
     const approvedVariationsTotal = useMemo(() => {
         return variations
             .filter(v => v.status === 'Approved')
@@ -34,17 +34,24 @@ const ContractSummary = ({ project, variations, claim, totals }: { project: Proj
     }, [variations]);
 
     const revisedContractValue = project.contractTotal + approvedVariationsTotal;
-    const gstValue = revisedContractValue * 0.10;
-    const totalContractValue = revisedContractValue + gstValue;
-    const retentionHeld = totals.totalCompleted * (claim.retentionPercentage / 100);
-    const totalLessRetention = totals.totalCompleted - retentionHeld;
+    const gstValue = (totals.totalClaimThisPeriod * 0.10); // GST on current claim amount
+    
+    const retentionHeldThisClaim = totals.thisPeriod * (claim.retentionPercentage / 100);
+    const totalLessRetentionThisClaim = totals.thisPeriod - retentionHeldThisClaim;
+    const previousClaimsTotal = allClaims
+      .filter(c => c.claimNo < claim.claimNo && c.status === 'Approved')
+      .reduce((acc, c) => acc + (c.claimItems || []).reduce((itemAcc, item) => itemAcc + item.thisPeriod, 0), 0);
+
+    const claimAmountDue = totalLessRetentionThisClaim;
+    const totalCompletedAndCertified = previousClaimsTotal + totals.thisPeriod;
+    const balanceToFinish = revisedContractValue - totalCompletedAndCertified;
 
     return (
         <div className="mb-6 grid grid-cols-1 gap-x-8 gap-y-4 rounded-lg border p-4 md:grid-cols-2">
             {/* Left Column */}
             <div className='space-y-2 text-sm'>
                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">1. Original Contract</span>
+                    <span className="text-muted-foreground">1. Original Contract Sum</span>
                     <span>{formatCurrency(project.contractTotal)}</span>
                 </div>
                  <div className="flex justify-between">
@@ -53,45 +60,41 @@ const ContractSummary = ({ project, variations, claim, totals }: { project: Proj
                 </div>
                 <Separator />
                  <div className="flex justify-between font-semibold">
-                    <span>3. Adjusted Contract Total</span>
+                    <span>3. Revised Contract Sum</span>
                     <span>{formatCurrency(revisedContractValue)}</span>
                 </div>
-                 <div className="flex justify-between">
-                    <span className="text-muted-foreground">4. GST (10%)</span>
-                    <span>{formatCurrency(gstValue)}</span>
+                 <div className="flex justify-between mt-4">
+                    <span className="text-muted-foreground">4. Total Completed to Date</span>
+                    <span>{formatCurrency(totalCompletedAndCertified)}</span>
                 </div>
-                <Separator />
-                <div className="flex justify-between font-bold text-base">
-                    <span>5. Total</span>
-                    <span>{formatCurrency(totalContractValue)}</span>
+                <div className="flex justify-between">
+                    <span className="text-muted-foreground">5. Balance to Finish</span>
+                    <span>{formatCurrency(balanceToFinish)}</span>
                 </div>
             </div>
             {/* Right Column */}
             <div className='space-y-2 text-sm'>
-                <div className="flex justify-between">
-                    <span className="text-muted-foreground">6. Total Completed to Date</span>
-                    <span>{formatCurrency(totals.totalCompleted)}</span>
+                <div className="flex justify-between font-semibold">
+                    <span>6. Value of Work This Claim</span>
+                    <span>{formatCurrency(totals.thisPeriod)}</span>
                 </div>
                  <div className="flex justify-between">
                     <span className="text-muted-foreground">7. Retention ({claim.retentionPercentage}%)</span>
-                    <span>({formatCurrency(retentionHeld)})</span>
+                    <span>({formatCurrency(retentionHeldThisClaim)})</span>
                 </div>
-                 <div className="flex justify-between font-semibold">
-                    <span>8. Total Less Retention</span>
-                    <span>{formatCurrency(totalLessRetention)}</span>
+                <Separator />
+                <div className="flex justify-between font-semibold">
+                    <span>8. Claim Less Retention</span>
+                    <span>{formatCurrency(totalLessRetentionThisClaim)}</span>
                 </div>
                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">9. Less Previous Claims</span>
-                     <span>({formatCurrency(totals.previous)})</span>
+                    <span className="text-muted-foreground">9. Add GST (10%)</span>
+                     <span>{formatCurrency(gstValue)}</span>
                 </div>
                 <Separator />
                 <div className="flex justify-between font-bold text-base">
-                    <span>10. Current Claim Total</span>
-                    <span>{formatCurrency(totals.totalClaimThisPeriod)}</span>
-                </div>
-                 <div className="flex justify-between mt-2 text-muted-foreground">
-                    <span>11. Balance to Finish</span>
-                    <span>{formatCurrency(totals.balance)}</span>
+                    <span>10. Amount Due This Claim</span>
+                    <span>{formatCurrency(claimAmountDue + gstValue)}</span>
                 </div>
             </div>
         </div>
@@ -104,6 +107,14 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const { sovItems } = useSov(claim.projectId);
   const { toast } = useToast();
   const router = useRouter();
+  const [allClaims, setAllClaims] = useState<Claim[]>([]);
+  
+  useEffect(() => {
+    const savedClaimsRaw = localStorage.getItem(`claims_${project.id}`);
+    const claims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
+    setAllClaims(claims);
+  }, [project.id]);
+
 
   const [claimItems, setClaimItems] = useState<ClaimItem[]>(claim.claimItems || []);
 
@@ -120,15 +131,22 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
 
   const allClaimableItems = useMemo(() => [...sovItems, ...approvedVariationsAsSov], [sovItems, approvedVariationsAsSov]);
 
-  const getClaimItem = (itemId: string, itemValue: number, itemDescription: string): ClaimItem => {
+  const getPreviouslyClaimedValue = useCallback((itemId: string): number => {
+    return allClaims
+        .filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo)
+        .flatMap(c => c.claimItems)
+        .filter(ci => ci.id === itemId)
+        .reduce((sum, ci) => sum + ci.thisPeriod, 0);
+  }, [allClaims, claim.claimNo]);
+
+
+  const getClaimItem = useCallback((itemId: string, itemValue: number, itemDescription: string): ClaimItem => {
     const existingClaimItem = claimItems.find(ci => ci.id === itemId);
     if (existingClaimItem) {
         return existingClaimItem;
     }
     
-    // This calculates previous claims based on all claims in the mock data,
-    // which isn't perfect but simulates the concept for this mock setup.
-    const previouslyClaimedValue = 0; // Replace with real calculation if needed
+    const previouslyClaimedValue = getPreviouslyClaimedValue(itemId);
 
     return {
         id: itemId,
@@ -138,10 +156,10 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         previous: previouslyClaimedValue,
         thisPeriod: 0,
         totalCompleted: previouslyClaimedValue,
-        percentage: ((previouslyClaimedValue / (itemValue || 1)) * 100),
+        percentage: itemValue > 0 ? (previouslyClaimedValue / itemValue) * 100 : 0,
         balance: (itemValue || 0) - previouslyClaimedValue,
     };
-  }
+  }, [claimItems, claim.id, getPreviouslyClaimedValue]);
 
   const handlePercentageChange = (itemId: string, percentageStr: string) => {
     let percentage = parseFloat(percentageStr);
@@ -157,16 +175,9 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         const otherItems = prev.filter(i => i.id !== itemId);
         
         const newTotalCompleted = (item.value * percentage) / 100;
-
-        // The value for this period cannot be negative.
-        // It's the new total completion minus what was previously claimed.
         const thisPeriodValue = Math.max(0, newTotalCompleted - currentItem.previous);
-        
-        // Ensure total completed isn't less than what was already claimed.
         const finalTotalCompleted = currentItem.previous + thisPeriodValue;
         const balance = item.value - finalTotalCompleted;
-        
-        // The final percentage might be different from user input if 'previous' was higher
         const finalPercentage = item.value > 0 ? (finalTotalCompleted / item.value) * 100 : 0;
 
         const updatedItem = {
@@ -177,7 +188,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
             balance,
         };
 
-        return [...otherItems, updatedItem];
+        return [...otherItems, updatedItem].sort((a,b) => (allClaimableItems.findIndex(i => i.id === a.id)) - (allClaimableItems.findIndex(i => i.id === b.id)));
     });
 };
 
@@ -195,7 +206,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         percentage: claimItem.percentage || 0,
       };
     });
-  }, [allClaimableItems, claimItems]);
+  }, [allClaimableItems, getClaimItem]);
 
   const totals = useMemo(() => {
     const summary = processedItems.reduce((acc, item) => {
@@ -282,7 +293,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         <CardTitle>Edit Claim {formatClaimNo(claim.claimNo)}</CardTitle>
       </CardHeader>
       <CardContent>
-        <ContractSummary project={project} variations={variations} claim={claim} totals={totals} />
+        <ContractSummary project={project} variations={variations} claim={claim} totals={totals} allClaims={allClaims} />
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>

@@ -20,10 +20,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import type { SovItem } from '@/lib/types';
+import type { Project, SovItem } from '@/lib/types';
 import { PlusCircle, Trash2 } from 'lucide-react';
 import { useSov } from '@/hooks/use-sov';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 type SovSettingsDialogProps = {
   children: React.ReactNode;
@@ -43,6 +43,16 @@ export function SovSettingsDialog({
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const { sovItems, addItem, updateItem, deleteItem, totalValue } = useSov(projectId);
+  const [project, setProject] = useState<Project | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      const savedProjectsRaw = localStorage.getItem('projects');
+      const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
+      const foundProject = allProjects.find((p: Project) => p.id === projectId);
+      setProject(foundProject || null);
+    }
+  }, [open, projectId]);
 
   const [newItemDescription, setNewItemDescription] = useState('');
   const [newItemValue, setNewItemValue] = useState('');
@@ -71,6 +81,8 @@ export function SovSettingsDialog({
     });
     setOpen(false);
   }
+  
+  const difference = (project?.contractTotal || 0) - totalValue;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -153,9 +165,19 @@ export function SovSettingsDialog({
               </TableBody>
             </Table>
           </div>
-          <div className='flex justify-end items-center gap-4 p-2 bg-muted rounded-md'>
-            <span className='font-semibold'>Total Contract Value:</span>
-            <span className='font-bold text-lg'>{formatCurrency(totalValue)}</span>
+          <div className='grid grid-cols-3 gap-4'>
+            <div className='flex justify-start items-center gap-4 p-2 bg-muted rounded-md'>
+              <span className='font-semibold'>Contract Value:</span>
+              <span className='font-bold text-lg'>{formatCurrency(project?.contractTotal || 0)}</span>
+            </div>
+            <div className='flex justify-start items-center gap-4 p-2 bg-muted rounded-md'>
+              <span className='font-semibold'>SOV Total:</span>
+              <span className='font-bold text-lg'>{formatCurrency(totalValue)}</span>
+            </div>
+            <div className='flex justify-start items-center gap-4 p-2 bg-muted rounded-md'>
+              <span className='font-semibold'>Difference:</span>
+              <span className={`font-bold text-lg ${difference !== 0 ? 'text-destructive' : ''}`}>{formatCurrency(difference)}</span>
+            </div>
           </div>
         </div>
         <DialogFooter>
