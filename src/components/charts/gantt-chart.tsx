@@ -1,3 +1,4 @@
+
 'use client';
 import { useSchedule } from '@/hooks/use-schedule';
 import { format, isValid, eachMonthOfInterval, startOfMonth, endOfMonth, differenceInDays, addDays } from 'date-fns';
@@ -105,8 +106,8 @@ export function GanttChart({
                                 </AlertDialog>
                             </div>
                             <span className='text-sm truncate pr-2'>{task.name}</span>
-                            <span className='text-sm text-center text-muted-foreground'>{format(new Date(task.startDate), 'dd/MM/yy')}</span>
-                            <span className='text-sm text-center text-muted-foreground'>{format(new Date(task.finishDate), 'dd/MM/yy')}</span>
+                            <span className='text-sm text-center text-muted-foreground'>{isValid(new Date(task.startDate)) ? format(new Date(task.startDate), 'dd/MM/yy') : ''}</span>
+                            <span className='text-sm text-center text-muted-foreground'>{isValid(new Date(task.finishDate)) ? format(new Date(task.finishDate), 'dd/MM/yy') : ''}</span>
                             <span className='text-sm text-center font-medium'>{task.percentageComplete}%</span>
                         </div>
                     ))}
