@@ -46,6 +46,7 @@ const ContractSummary = ({ project, variations, claim, totals, allClaims }: { pr
     const retentionOnThisClaim = totals.thisPeriod * (claim.retentionPercentage / 100);
     const totalRetention = retentionOnPrevious + retentionOnThisClaim;
 
+    const revisedContractPlusPrevious = previousClaimsValue + totals.thisPeriod;
     const gstOnThisClaim = (totals.thisPeriod - retentionOnThisClaim) * 0.10;
     const totalForThisClaim = (totals.thisPeriod - retentionOnThisClaim) + gstOnThisClaim;
 
@@ -81,7 +82,7 @@ const ContractSummary = ({ project, variations, claim, totals, allClaims }: { pr
                     </TableRow>
                     <TableRow>
                         <TableCell className='font-medium'>Cash Retention ({claim.retentionPercentage}%)</TableCell>
-                        <TableCell className="text-right">({formatCurrency(totalRetention)})</TableCell>
+                        <TableCell className="text-right">({formatCurrency(revisedContractPlusPrevious * (claim.retentionPercentage / 100))})</TableCell>
                         <TableCell className="text-right">({formatCurrency(retentionOnPrevious)})</TableCell>
                         <TableCell className="text-right">({formatCurrency(retentionOnThisClaim)})</TableCell>
                     </TableRow>
