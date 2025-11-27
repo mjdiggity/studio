@@ -1,6 +1,6 @@
 'use client';
 import { useSchedule } from '@/hooks/use-schedule';
-import { addDays, differenceInDays, endOfMonth, format, getDaysInMonth, isValid, startOfMonth } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { useMemo } from 'react';
 import { EditScheduleItemForm } from '../schedule/edit-schedule-item-form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog';
@@ -21,78 +21,48 @@ export function GanttChart({
 }: GanttChartProps) {
   const { tasks, deleteTask } = useSchedule(projectId);
 
-  const { months, totalGridColumns } = useMemo(() => {
-    const start = startOfMonth(new Date(projectStartDate));
-    const end = endOfMonth(new Date(projectFinishDate));
-    const monthArray = [];
-    let currentDate = start;
-    let totalCols = 0;
-    while (currentDate <= end) {
-      const daysInMonth = getDaysInMonth(currentDate);
-      monthArray.push({
-        date: new Date(currentDate),
-        days: daysInMonth,
-      });
-      totalCols += daysInMonth;
-      currentDate = addDays(startOfMonth(currentDate), 32); // Move to next month
+  const { dateRange, totalDays } = useMemo(() => {
+    const start = new Date(projectStartDate);
+    const end = new Date(projectFinishDate);
+    if (!isValid(start) || !isValid(end)) {
+      return { dateRange: [], totalDays: 0 };
     }
-    return { months: monthArray, totalGridColumns: totalCols };
+    const range = [];
+    let current = start;
+    let days = 0;
+    while (current <= end) {
+      range.push(new Date(current));
+      current.setDate(current.getDate() + 1);
+      days++;
+    }
+    return { dateRange: range, totalDays: days };
   }, [projectStartDate, projectFinishDate]);
   
-  const projectStartDay = useMemo(() => new Date(projectStartDate), [projectStartDate]);
-
-  if (!isValid(projectStartDay)) {
-      return <div>Error: Invalid project start or finish date.</div>
-  }
-
-  const getGridPosition = (date: Date) => {
-    return differenceInDays(date, projectStartDay) + 1;
+  const getDayPosition = (date: Date) => {
+    const start = new Date(projectStartDate);
+    if(!isValid(date) || !isValid(start)) return 0;
+    const diffTime = Math.abs(date.getTime() - start.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
   };
-  
+
   return (
     <div className="w-full overflow-x-auto border rounded-lg">
       <div className="relative grid min-w-[1800px]">
 
         {/* HEADER ROW */}
         <div 
-          className="sticky top-0 z-10 grid bg-muted/50 border-b font-semibold text-sm text-muted-foreground"
+          className="sticky top-0 z-10 grid bg-muted/50 border-b font-semibold"
           style={{
-            gridTemplateColumns: `250px 100px 100px 1fr`,
-            gridTemplateRows: 'auto auto',
+            gridTemplateColumns: `100px 250px 100px 100px 100px 1fr`,
           }}
         >
-          {/* Static Headers */}
-          <div className="row-span-2 flex items-center border-r p-2">Task Name</div>
-          <div className="row-span-2 flex items-center border-r p-2">Start Date</div>
-          <div className="row-span-2 flex items-center border-r p-2">Finish Date</div>
-          
-          {/* Month Headers */}
-          <div 
-            className="grid"
-            style={{
-              gridTemplateColumns: months.map(m => `${m.days}fr`).join(' '),
-              gridColumn: '4 / 5',
-              gridRow: '1 / 2',
-            }}
-          >
-            {months.map((month, index) => (
-              <div key={index} className="border-r text-center py-1">
-                {format(month.date, 'MMMM yyyy')}
-              </div>
-            ))}
-          </div>
-
-          {/* Day Headers (optional, could be added for more detail) */}
-          <div
-             className="grid border-t"
-             style={{
-                gridTemplateColumns: `repeat(${totalGridColumns}, 1fr)`,
-                gridColumn: '4 / 5',
-                gridRow: '2 / 3',
-             }}
-          >
-            {/* You could render day numbers here if needed */}
-          </div>
+          <div className="flex items-center border-r p-2">Actions</div>
+          <div className="flex items-center border-r p-2">Task Name</div>
+          <div className="flex items-center border-r p-2">Start Date</div>
+          <div className="flex items-center border-r p-2">Finish Date</div>
+          <div className="flex items-center border-r p-2">% Complete</div>
+          <div className="flex items-center p-2">Timeline</div>
         </div>
 
         {/* TASK ROWS */}
@@ -105,18 +75,21 @@ export function GanttChart({
             return null;
           }
 
-          const startCol = getGridPosition(taskStart);
-          const endCol = getGridPosition(taskEnd) + 1;
+          const startDay = getDayPosition(taskStart);
+          const duration = Math.ceil(Math.abs(taskEnd.getTime() - taskStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+          const left = (startDay / totalDays) * 100;
+          const width = (duration / totalDays) * 100;
 
           return (
             <div
               key={task.id}
               className="grid contents text-sm"
               style={{
+                gridTemplateColumns: `100px 250px 100px 100px 100px 1fr`,
                  backgroundColor: rowIndex % 2 === 0 ? 'transparent' : 'hsl(var(--muted)/0.3)',
               }}
             >
-              <div className="flex items-center gap-1 border-r p-2 truncate">
+              <div className="flex items-center gap-1 border-r p-2">
                   <EditScheduleItemForm task={task} />
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
@@ -137,19 +110,15 @@ export function GanttChart({
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
-                  <span className='truncate'>{task.name}</span>
               </div>
-              <div className="flex items-center border-r p-2 text-muted-foreground">{format(taskStart, 'dd/MM/yy')}</div>
-              <div className="flex items-center border-r p-2 text-muted-foreground">{format(taskEnd, 'dd/MM/yy')}</div>
-              <div className="relative border-b" style={{ gridColumn: '4 / 5' }}>
+              <div className="border-r p-2 flex items-center truncate">{task.name}</div>
+              <div className="border-r p-2 flex items-center text-muted-foreground">{format(taskStart, 'dd/MM/yy')}</div>
+              <div className="border-r p-2 flex items-center text-muted-foreground">{format(taskEnd, 'dd/MM/yy')}</div>
+              <div className="border-r p-2 flex items-center text-muted-foreground">{task.percentageComplete}%</div>
+              <div className="relative border-b" style={{ gridColumn: '6 / 7' }}>
                   <div
                     className="absolute my-2 h-6 rounded-sm flex items-center bg-[#989898]/50"
-                    style={{ 
-                      gridColumn: `${startCol} / ${endCol}`,
-                      // We can use grid for positioning now
-                      left: `calc(100% / ${totalGridColumns} * ${startCol - 1})`,
-                      width: `calc(100% / ${totalGridColumns} * ${endCol - startCol})`
-                    }}
+                    style={{ left: `${left}%`, width: `${width}%` }}
                     title={`${task.name}: ${task.percentageComplete}%`}
                   >
                     <div
@@ -157,32 +126,13 @@ export function GanttChart({
                       style={{ width: `${task.percentageComplete}%` }}
                     ></div>
                     <span className="absolute left-2 text-xs font-medium text-white mix-blend-difference whitespace-nowrap overflow-hidden pr-2">
-                      {task.name} - {task.percentageComplete}%
+                      {task.name}
                     </span>
                   </div>
               </div>
             </div>
           );
         })}
-         {/* Grid lines for months */}
-         <div 
-            className="absolute inset-0 grid pointer-events-none"
-            style={{
-              gridTemplateColumns: `250px 100px 100px 1fr`,
-            }}
-         >
-            <div 
-              className="grid"
-              style={{
-                gridTemplateColumns: months.map(m => `${m.days}fr`).join(' '),
-                gridColumn: '4 / 5',
-              }}
-            >
-              {months.map((_, index) => (
-                <div key={index} className="border-r"></div>
-              ))}
-            </div>
-         </div>
       </div>
     </div>
   );
