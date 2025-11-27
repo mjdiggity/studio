@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -24,7 +25,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { useSchedule } from '@/hooks/use-schedule';
 import type { ScheduleItem } from '@/lib/types';
 import { Edit } from 'lucide-react';
 import { Slider } from '../ui/slider';
@@ -44,28 +44,25 @@ type ScheduleItemFormValues = z.infer<typeof scheduleItemFormSchema>;
 
 type EditScheduleItemFormProps = {
     task: ScheduleItem;
+    onTaskUpdated: (taskId: string, updates: Partial<ScheduleItem>) => void;
 };
 
 
-export function EditScheduleItemForm({ task }: EditScheduleItemFormProps) {
+export function EditScheduleItemForm({ task, onTaskUpdated }: EditScheduleItemFormProps) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
-  const { updateTask } = useSchedule(task.projectId);
 
   const form = useForm<ScheduleItemFormValues>({
     resolver: zodResolver(scheduleItemFormSchema),
     defaultValues: task,
   });
   
-  const percentageComplete = form.watch('percentageComplete');
-
-
   useEffect(() => {
     form.reset(task);
   }, [task, form]);
 
   const onSubmit = (values: ScheduleItemFormValues) => {
-    updateTask(task.id, values);
+    onTaskUpdated(task.id, values);
     
     toast({
       title: 'Task Updated',
@@ -162,3 +159,5 @@ export function EditScheduleItemForm({ task }: EditScheduleItemFormProps) {
     </Dialog>
   );
 }
+
+    

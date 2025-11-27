@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -23,7 +24,7 @@ export default function ProjectSchedulePage() {
   
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { tasks, addTask, addMultipleTasks } = useSchedule(projectId);
+  const { tasks, addTask, addMultipleTasks, deleteTask, updateTask } = useSchedule(projectId);
 
   useEffect(() => {
     const savedProjectsRaw = localStorage.getItem('projects');
@@ -58,13 +59,16 @@ export default function ProjectSchedulePage() {
         </CardHeader>
         <CardContent>
           <GanttChart
-            projectId={project.id}
             tasks={tasks}
             projectStartDate={project.startDate}
             projectFinishDate={project.finishDate}
+            deleteTask={deleteTask}
+            updateTask={updateTask}
           />
         </CardContent>
       </Card>
     </div>
   );
 }
+
+    

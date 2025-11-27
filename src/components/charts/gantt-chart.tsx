@@ -1,3 +1,4 @@
+
 'use client';
 import { useMemo } from 'react';
 import {
@@ -15,8 +16,8 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogFooter,
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '../ui/alert-dialog';
@@ -25,13 +26,13 @@ import { Button } from '../ui/button';
 import { Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ScheduleItem } from '@/lib/types';
-import { useSchedule } from '@/hooks/use-schedule';
 
 type GanttChartProps = {
-  projectId: string;
   tasks: ScheduleItem[];
   projectStartDate: string;
   projectFinishDate: string;
+  deleteTask: (taskId: string) => void;
+  updateTask: (taskId: string, updates: Partial<ScheduleItem>) => void;
 };
 
 const TASK_HEIGHT = 40;
@@ -39,14 +40,13 @@ const TASK_TOP_MARGIN = 16;
 const HEADER_HEIGHT = 40;
 
 export function GanttChart({
-  projectId,
   tasks,
   projectStartDate,
   projectFinishDate,
+  deleteTask,
+  updateTask,
 }: GanttChartProps) {
-  const { deleteTask } = useSchedule(projectId);
-
-  const { months, totalDays, dateToPositionX } = useMemo(() => {
+  const { months, dateToPositionX } = useMemo(() => {
     const start = new Date(projectStartDate);
     const end = new Date(projectFinishDate);
     if (!isValid(start) || !isValid(end) || start > end) {
@@ -70,9 +70,9 @@ export function GanttChart({
   }, [projectStartDate, projectFinishDate]);
 
   return (
-    <div className="w-full overflow-hidden rounded-lg border">
+    <div className="w-full overflow-auto rounded-lg border">
       <div
-        className="grid grid-cols-[minmax(600px,1fr)_2fr]"
+        className="grid grid-cols-[minmax(600px,1fr)_2fr] relative"
         style={{
           height: `${
             tasks.length * (TASK_HEIGHT + TASK_TOP_MARGIN) + HEADER_HEIGHT + 40
@@ -119,14 +119,14 @@ export function GanttChart({
 
         {/* Task List Body */}
         <div className="border-r">
-          {tasks.map((task, index) => (
+          {tasks.map((task) => (
             <div
               key={task.id}
               className="grid grid-cols-[80px_1fr_100px_100px_100px] items-center border-b"
               style={{ height: `${TASK_HEIGHT + TASK_TOP_MARGIN}px` }}
             >
               <div className="flex items-center justify-center gap-1 p-2">
-                <EditScheduleItemForm task={task} />
+                <EditScheduleItemForm task={task} onTaskUpdated={updateTask} />
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button
@@ -217,3 +217,5 @@ export function GanttChart({
     </div>
   );
 }
+
+    
