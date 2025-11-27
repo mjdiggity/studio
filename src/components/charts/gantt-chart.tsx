@@ -1,6 +1,6 @@
 'use client';
 import { useSchedule } from '@/hooks/use-schedule';
-import { addDays, differenceInDays, format, isValid } from 'date-fns';
+import { addDays, differenceInDays, endOfMonth, format, getDaysInMonth, isValid, startOfMonth } from 'date-fns';
 import { useMemo } from 'react';
 import { EditScheduleItemForm } from '../schedule/edit-schedule-item-form';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog';
@@ -21,134 +21,168 @@ export function GanttChart({
 }: GanttChartProps) {
   const { tasks, deleteTask } = useSchedule(projectId);
 
-  const startDate = useMemo(() => new Date(projectStartDate), [projectStartDate]);
-  const endDate = useMemo(() => new Date(projectFinishDate), [projectFinishDate]);
+  const { months, totalGridColumns } = useMemo(() => {
+    const start = startOfMonth(new Date(projectStartDate));
+    const end = endOfMonth(new Date(projectFinishDate));
+    const monthArray = [];
+    let currentDate = start;
+    let totalCols = 0;
+    while (currentDate <= end) {
+      const daysInMonth = getDaysInMonth(currentDate);
+      monthArray.push({
+        date: new Date(currentDate),
+        days: daysInMonth,
+      });
+      totalCols += daysInMonth;
+      currentDate = addDays(startOfMonth(currentDate), 32); // Move to next month
+    }
+    return { months: monthArray, totalGridColumns: totalCols };
+  }, [projectStartDate, projectFinishDate]);
   
-  if (!isValid(startDate) || !isValid(endDate)) {
+  const projectStartDay = useMemo(() => new Date(projectStartDate), [projectStartDate]);
+
+  if (!isValid(projectStartDay)) {
       return <div>Error: Invalid project start or finish date.</div>
   }
 
-  const totalDays = Math.max(1, differenceInDays(endDate, startDate));
-
-  const months = useMemo(() => {
-    const monthArray = [];
-    let currentDate = new Date(startDate);
-    while (currentDate <= endDate) {
-      monthArray.push(new Date(currentDate));
-      currentDate.setMonth(currentDate.getMonth() + 1);
-      currentDate.setDate(1);
-    }
-    return monthArray;
-  }, [startDate, endDate]);
-
+  const getGridPosition = (date: Date) => {
+    return differenceInDays(date, projectStartDay) + 1;
+  };
+  
   return (
-    <div className="w-full overflow-x-auto">
-      <div className="relative grid min-w-[1200px] grid-cols-1 gap-y-1 pt-8">
-        {/* Month Headers */}
-        <div
-          className="sticky top-0 z-10 grid h-8 bg-background border-b"
+    <div className="w-full overflow-x-auto border rounded-lg">
+      <div className="relative grid min-w-[1800px]">
+
+        {/* HEADER ROW */}
+        <div 
+          className="sticky top-0 z-10 grid bg-muted/50 border-b font-semibold text-sm text-muted-foreground"
           style={{
-            gridTemplateColumns: `minmax(100px, 0.5fr) minmax(250px, 1.5fr) repeat(2, minmax(100px, 0.5fr)) minmax(100px, 0.5fr) minmax(400px, 4fr)`,
+            gridTemplateColumns: `250px 100px 100px 1fr`,
+            gridTemplateRows: 'auto auto',
           }}
         >
-          <div className="px-2 font-semibold text-muted-foreground text-sm">Actions</div>
-          <div className="px-2 font-semibold text-muted-foreground text-sm">Task Name</div>
-          <div className="px-2 font-semibold text-muted-foreground text-sm">Start Date</div>
-          <div className="px-2 font-semibold text-muted-foreground text-sm">Finish Date</div>
-          <div className="px-2 font-semibold text-muted-foreground text-sm text-center">% Complete</div>
-          <div className="relative border-l">
-            {months.map((month, index) => {
-                const monthStart = month;
-                const left =
-                (differenceInDays(monthStart, startDate) / totalDays) * 100;
-                return (
-                  <div key={index} style={{ left: `${left}%`}} className="absolute h-full top-0">
-                    <div className="absolute text-center text-xs text-muted-foreground">
-                        {format(month, 'MMM yy')}
-                    </div>
-                    <div className="h-full w-px bg-border -ml-px mt-8"></div>
-                  </div>
-                );
-            })}
+          {/* Static Headers */}
+          <div className="row-span-2 flex items-center border-r p-2">Task Name</div>
+          <div className="row-span-2 flex items-center border-r p-2">Start Date</div>
+          <div className="row-span-2 flex items-center border-r p-2">Finish Date</div>
+          
+          {/* Month Headers */}
+          <div 
+            className="grid"
+            style={{
+              gridTemplateColumns: months.map(m => `${m.days}fr`).join(' '),
+              gridColumn: '4 / 5',
+              gridRow: '1 / 2',
+            }}
+          >
+            {months.map((month, index) => (
+              <div key={index} className="border-r text-center py-1">
+                {format(month.date, 'MMMM yyyy')}
+              </div>
+            ))}
+          </div>
+
+          {/* Day Headers (optional, could be added for more detail) */}
+          <div
+             className="grid border-t"
+             style={{
+                gridTemplateColumns: `repeat(${totalGridColumns}, 1fr)`,
+                gridColumn: '4 / 5',
+                gridRow: '2 / 3',
+             }}
+          >
+            {/* You could render day numbers here if needed */}
           </div>
         </div>
-        {/* Task Rows */}
-        {tasks.map((task) => {
+
+        {/* TASK ROWS */}
+        {tasks.map((task, rowIndex) => {
           const taskStart = new Date(task.startDate);
           const taskEnd = new Date(task.finishDate);
 
           if (!isValid(taskStart) || !isValid(taskEnd)) {
-              console.warn(`Skipping task with invalid date: ${task.name}`);
-              return null;
+            console.warn(`Skipping task with invalid date: ${task.name}`);
+            return null;
           }
 
-          const left =
-            (differenceInDays(taskStart, startDate) / totalDays) * 100;
-          const width =
-            (differenceInDays(taskEnd, taskStart) / totalDays) * 100;
+          const startCol = getGridPosition(taskStart);
+          const endCol = getGridPosition(taskEnd) + 1;
 
           return (
             <div
               key={task.id}
-              className="grid h-10 items-center border-b"
-              style={{ gridTemplateColumns: `minmax(100px, 0.5fr) minmax(250px, 1.5fr) repeat(2, minmax(100px, 0.5fr)) minmax(100px, 0.5fr) minmax(400px, 4fr)` }}
+              className="grid contents text-sm"
+              style={{
+                 backgroundColor: rowIndex % 2 === 0 ? 'transparent' : 'hsl(var(--muted)/0.3)',
+              }}
             >
-               <div className="text-left px-2">
-                    <EditScheduleItemForm task={task} />
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                         <Button variant="ghost" size="icon" className="text-muted-foreground opacity-70 hover:opacity-100">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            This action cannot be undone. This will permanently delete the task.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => deleteTask(task.id)}>Delete</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                </div>
-              <div className="truncate px-2 text-sm font-medium">
-                {task.name}
+              <div className="flex items-center gap-1 border-r p-2 truncate">
+                  <EditScheduleItemForm task={task} />
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                       <Button variant="ghost" size="icon" className="text-muted-foreground opacity-70 hover:opacity-100 h-8 w-8">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This action cannot be undone. This will permanently delete the task.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => deleteTask(task.id)}>Delete</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                  <span className='truncate'>{task.name}</span>
               </div>
-               <div className="truncate px-2 text-sm text-muted-foreground">
-                {format(taskStart, 'dd/MM/yyyy')}
-              </div>
-               <div className="truncate px-2 text-sm text-muted-foreground">
-                {format(taskEnd, 'dd/MM/yyyy')}
-              </div>
-              <div className="truncate px-2 text-sm text-muted-foreground text-center">
-                {task.percentageComplete}%
-              </div>
-              <div className="relative h-full w-full border-l">
-                 <div
-                  className="absolute top-1/2 h-6 -translate-y-1/2 rounded-sm flex items-center bg-[#989898]/50"
-                  style={{ left: `${left}%`, width: `${width}%` }}
-                  title={`${task.name}: ${format(
-                    taskStart,
-                    'dd/MM/yy'
-                  )} - ${format(taskEnd, 'dd/MM/yy')}`}
-                >
+              <div className="flex items-center border-r p-2 text-muted-foreground">{format(taskStart, 'dd/MM/yy')}</div>
+              <div className="flex items-center border-r p-2 text-muted-foreground">{format(taskEnd, 'dd/MM/yy')}</div>
+              <div className="relative border-b" style={{ gridColumn: '4 / 5' }}>
                   <div
-                    className="h-full rounded-sm bg-[#989898]"
-                    style={{ width: `${task.percentageComplete}%` }}
+                    className="absolute my-2 h-6 rounded-sm flex items-center bg-[#989898]/50"
+                    style={{ 
+                      gridColumn: `${startCol} / ${endCol}`,
+                      // We can use grid for positioning now
+                      left: `calc(100% / ${totalGridColumns} * ${startCol - 1})`,
+                      width: `calc(100% / ${totalGridColumns} * ${endCol - startCol})`
+                    }}
+                    title={`${task.name}: ${task.percentageComplete}%`}
                   >
+                    <div
+                      className="h-full rounded-sm bg-[#989898]"
+                      style={{ width: `${task.percentageComplete}%` }}
+                    ></div>
+                    <span className="absolute left-2 text-xs font-medium text-white mix-blend-difference whitespace-nowrap overflow-hidden pr-2">
+                      {task.name} - {task.percentageComplete}%
+                    </span>
                   </div>
-                  <span className="absolute left-2 text-xs font-medium text-white mix-blend-difference whitespace-nowrap overflow-hidden">
-                    {task.name} - {task.percentageComplete}%
-                  </span>
-                </div>
               </div>
             </div>
           );
         })}
+         {/* Grid lines for months */}
+         <div 
+            className="absolute inset-0 grid pointer-events-none"
+            style={{
+              gridTemplateColumns: `250px 100px 100px 1fr`,
+            }}
+         >
+            <div 
+              className="grid"
+              style={{
+                gridTemplateColumns: months.map(m => `${m.days}fr`).join(' '),
+                gridColumn: '4 / 5',
+              }}
+            >
+              {months.map((_, index) => (
+                <div key={index} className="border-r"></div>
+              ))}
+            </div>
+         </div>
       </div>
     </div>
   );
