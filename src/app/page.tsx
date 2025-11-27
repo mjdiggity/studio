@@ -9,79 +9,13 @@ import type { Project } from '@/lib/types';
 import { AddProjectForm } from '@/components/projects/add-project-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
-
-// Mock data to replace Firebase
-const mockProjectsData: Project[] = [
-  {
-    id: 'project-1',
-    name: 'Downtown Tower',
-    client: 'Acme Corporation',
-    address: '123 Main Street, Metropolis, USA',
-    startDate: '2024-01-15',
-    finishDate: '2025-06-30',
-    contractTotal: 50000000,
-    companyId: 'mock-company',
-    logoUrl: 'https://picsum.photos/seed/project-1/600/400',
-  },
-  {
-    id: 'project-2',
-    name: 'Suburban Mall',
-    client: 'Global Retail Inc.',
-    address: '456 Oak Avenue, Suburbia, USA',
-    startDate: '2023-08-01',
-    finishDate: '2024-12-20',
-    contractTotal: 75000000,
-    companyId: 'mock-company',
-    logoUrl: 'https://picsum.photos/seed/project-2/600/400',
-  },
-  {
-    id: 'project-3',
-    name: 'Coastal Bridge',
-    client: 'City Infrastructure',
-    address: '789 Beachfront Drive, Coast City, USA',
-    startDate: '2022-03-10',
-    finishDate: '2024-09-01',
-    contractTotal: 120000000,
-    companyId: 'mock-company',
-    logoUrl: 'https://picsum.photos/seed/project-3/600/400',
-  },
-];
+import { useProjects } from '@/hooks/use-projects';
 
 export default function DashboardPage() {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const savedProjects = localStorage.getItem('projects');
-    if (savedProjects) {
-        setProjects(JSON.parse(savedProjects));
-    } else {
-        setProjects(mockProjectsData);
-    }
-    setIsLoading(false);
-  }, []);
-
-  useEffect(() => {
-      if (!isLoading) {
-        localStorage.setItem('projects', JSON.stringify(projects));
-      }
-  }, [projects, isLoading]);
-
-
-  const handleAddProject = (newProjectData: Omit<Project, 'id' | 'companyId' | 'logoUrl'>) => {
-    const newProject: Project = {
-      ...newProjectData,
-      id: `project-${Date.now()}`,
-      companyId: 'mock-company',
-      logoUrl: `https://picsum.photos/seed/${Date.now()}/600/400`,
-    };
-    setProjects(prevProjects => [newProject, ...prevProjects]);
-  };
-
+  const { projects, addProject, isLoading } = useProjects();
 
   // Mock user state
-  const user = { uid: 'mock-user' }; 
+  const user = { uid: 'mock-user' };
 
   if (!user) {
     return (
@@ -89,7 +23,8 @@ export default function DashboardPage() {
         <Building className="h-16 w-16 text-muted-foreground" />
         <h1 className="text-2xl font-bold">Welcome to EDIFICE</h1>
         <p className="max-w-md text-muted-foreground">
-          Please sign in to manage your construction projects. This is a demo app, you can sign in with a test account.
+          Please sign in to manage your construction projects. This is a demo
+          app, you can sign in with a test account.
         </p>
         <div className="flex gap-2">
           <Link href="/login">
@@ -106,15 +41,15 @@ export default function DashboardPage() {
   const totalProjects = projects?.length ?? 0;
   const totalValue =
     projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
-  
+
   if (isLoading) {
-    return <div>Loading projects...</div>
+    return <div>Loading projects...</div>;
   }
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Dashboard">
-        <AddProjectForm onProjectAdded={handleAddProject}>
+        <AddProjectForm onProjectAdded={addProject}>
           <Button>
             <PlusCircle className="mr-2 h-4 w-4" />
             Add New Project
@@ -144,12 +79,19 @@ export default function DashboardPage() {
         {projects && projects.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {projects.map((project) => (
-              <Link href={`/projects/${project.id}`} key={project.id} className="block h-full">
+              <Link
+                href={`/projects/${project.id}`}
+                key={project.id}
+                className="block h-full"
+              >
                 <Card className="overflow-hidden transition-all hover:shadow-md h-full">
                   <CardHeader className="p-0">
                     <div className="relative h-48 w-full">
                       <Image
-                        src={project.logoUrl || `https://picsum.photos/seed/${project.id}/600/400`}
+                        src={
+                          project.logoUrl ||
+                          `https://picsum.photos/seed/${project.id}/600/400`
+                        }
                         alt={project.name}
                         fill
                         className="object-cover"
@@ -158,12 +100,16 @@ export default function DashboardPage() {
                     </div>
                   </CardHeader>
                   <CardContent className="p-4">
-                    <CardTitle className="mb-2 text-xl">{project.name}</CardTitle>
-                    <p className="mb-4 text-sm text-muted-foreground">{project.client}</p>
+                    <CardTitle className="mb-1 text-xl">{project.name}</CardTitle>
+                    <p className="mb-4 text-sm text-muted-foreground">
+                      {project.client}
+                    </p>
                     <div className="space-y-2">
                       <div className="flex justify-between text-sm">
                         <span className="font-medium">Value:</span>
-                        <span>{`$${(project.contractTotal / 1000000).toFixed(2)}M`}</span>
+                        <span>{`$${(
+                          project.contractTotal / 1000000
+                        ).toFixed(2)}M`}</span>
                       </div>
                     </div>
                   </CardContent>
@@ -178,7 +124,7 @@ export default function DashboardPage() {
             <p className="mb-4 mt-2 text-sm text-muted-foreground">
               Get started by adding your first project.
             </p>
-            <AddProjectForm onProjectAdded={handleAddProject}>
+            <AddProjectForm onProjectAdded={addProject}>
               <Button>
                 <PlusCircle className="mr-2 h-4 w-4" /> Add New Project
               </Button>

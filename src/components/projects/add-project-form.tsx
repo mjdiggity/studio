@@ -68,7 +68,7 @@ export function AddProjectForm({ children, onProjectAdded }: AddProjectFormProps
     onProjectAdded(values);
     
     toast({
-      title: 'Project Created (Mock)',
+      title: 'Project Created',
       description: `${values.name} has been successfully created.`,
     });
 
