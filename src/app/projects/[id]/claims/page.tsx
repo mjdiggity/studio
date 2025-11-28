@@ -97,13 +97,15 @@ export default function ProjectClaimsPage() {
   const handleGeneratePdf = useCallback((claim: Claim) => {
     if (!project) return;
     
-    // Simply open the print window. The print page itself is responsible
-    // for fetching all data from localStorage.
+    // Set a flag in localStorage to indicate which claim is being printed.
+    // The print window can use this to know when the data is ready.
+    localStorage.setItem('awaitingPrint', claim.id);
+    
     const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
     if (!printWindow) {
         alert('Please allow popups to generate the report.');
     }
-  }, [project, projectId]);
+  }, [project]);
 
   if (isClaimsLoading || isDataLoading) {
     return <div>Loading claims...</div>;

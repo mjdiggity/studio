@@ -86,12 +86,14 @@ export default function PrintReportPage() {
           allClaims
         });
         setStatus('Previewing Report');
+        localStorage.removeItem('awaitingPrint'); // Clean up the flag
       } catch (error) {
         console.error(`Attempt ${attempt}:`, error);
         if (attempt < 20) { // Retry up to 20 times (2 seconds)
           setTimeout(() => tryLoadData(attempt + 1), 100);
         } else {
           setStatus(error instanceof Error ? error.message : 'Could not load data for the report.');
+           localStorage.removeItem('awaitingPrint');
         }
       }
     };
