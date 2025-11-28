@@ -38,7 +38,6 @@ export default function ProjectClaimsPage() {
   const [project, setProject] = useState<Project | null>(null);
   const [variations, setVariations] = useState<Variation[]>([]);
   const [isDataLoading, setIsDataLoading] = useState(true);
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState<string | null>(null);
 
   useEffect(() => {
     // This effect ensures project data is loaded from localStorage.
@@ -94,15 +93,46 @@ export default function ProjectClaimsPage() {
     return acc + totalClaimedInThisClaim;
   }, 0);
   
-  const handleGeneratePdf = useCallback(async (claim: Claim) => {
+  const handleGeneratePdf = useCallback((claim: Claim) => {
     if (!project) return;
     
-    // Just open the print window. It will handle its own data loading and PDF generation.
-    const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
-    if (!printWindow) {
-        alert('Please allow popups to generate the report.');
+    try {
+        // Gather all data required for the report
+        const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
+        const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
+        const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
+        const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]' );
+        const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
+        const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
+        const allClaims = JSON.parse(localStorage.getItem(`claims_${projectId}`) || '[]');
+        
+        const reportData = {
+          project,
+          claim,
+          companySettings,
+          variations,
+          rfis,
+          eots,
+          schedule,
+          sovItems,
+          allClaims
+        };
+        
+        // Store it in a temporary item for the print window to pick up
+        localStorage.setItem('tempReportData', JSON.stringify(reportData));
+        
+        // Open the print window
+        const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
+        if (!printWindow) {
+            alert('Please allow popups to generate the report.');
+            localStorage.removeItem('tempReportData'); // Clean up if window fails to open
+        }
+
+    } catch (error) {
+        console.error("Failed to prepare data for report generation:", error);
+        alert("An error occurred while preparing the report data.");
     }
-  }, [project]);
+  }, [project, projectId]);
 
   if (isClaimsLoading || isDataLoading) {
     return <div>Loading claims...</div>;
@@ -169,8 +199,6 @@ export default function ProjectClaimsPage() {
               }
               const balanceToClaim = revisedContractTotal - cumulativeClaimed;
               
-              const isGenerating = isGeneratingPdf === claim.id;
-
               return (
                 <TableRow key={claim.id}>
                   <TableCell className="font-medium">{formatClaimNo(claim.claimNo)}</TableCell>
@@ -201,13 +229,13 @@ export default function ProjectClaimsPage() {
                   <TableCell className="text-right">
                     {claim.status === 'Draft' ? (
                         <Link href={`/projects/${projectId}/claims/${claim.id}`}>
-                            <Button variant="ghost" size="icon" disabled={isGenerating}>
+                            <Button variant="ghost" size="icon">
                                 <Edit className="h-4 w-4" />
                             </Button>
                         </Link>
                     ) : (
-                        <Button variant="ghost" size="icon" onClick={() => handleGeneratePdf(claim)} disabled={isGenerating}>
-                            {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                        <Button variant="ghost" size="icon" onClick={() => handleGeneratePdf(claim)}>
+                            <Download className="h-4 w-4" />
                         </Button>
                     )}
                   </TableCell>
