@@ -233,7 +233,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
             <ReportSection title="VISUAL PROGRESS SUMMARY">
                 <div className="relative h-48 w-full rounded-lg overflow-hidden">
                     <img 
-                        src={project.logoUrl || 'https://picsum.photos/seed/default/800/400'} 
+                        src={claim.photoUrl || project.logoUrl || 'https://picsum.photos/seed/default/800/400'} 
                         alt="Site Photo" 
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         crossOrigin="anonymous"
