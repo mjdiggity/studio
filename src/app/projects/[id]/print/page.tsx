@@ -72,58 +72,62 @@ export default function PrintReportPage() {
   }, [projectId, claimId]);
 
 
- const generatePdf = useCallback(async () => {
+  const generatePdf = useCallback(async () => {
     if (!reportRef.current || !reportData) {
-        setStatus('Report element not found. Cannot generate PDF.');
-        return;
-    };
+      setStatus('Report element not found. Cannot generate PDF.');
+      return;
+    }
     setIsGenerating(true);
     setStatus('Generating PDF...');
 
     try {
-        const canvas = await html2canvas(reportRef.current, {
-            scale: 2, // Higher scale for better quality
-            useCORS: true, // Allow loading cross-origin images
-        });
+      const canvas = await html2canvas(reportRef.current, {
+        scale: 2,
+        useCORS: true,
+      });
 
-        const imgData = canvas.toDataURL('image/jpeg', 0.98); // Use JPEG for smaller file size
-        const pdf = new jsPDF({
-            orientation: 'p',
-            unit: 'mm',
-            format: 'a4',
-        });
-        
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const pdfHeight = pdf.internal.pageSize.getHeight();
-        const imgWidth = canvas.width;
-        const imgHeight = canvas.height;
-        const ratio = imgWidth / imgHeight;
-        
-        let canvasPdfHeight = pdfWidth / ratio;
-        let totalPdfHeight = canvasPdfHeight;
-        let position = 0;
-        
-        pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, canvasPdfHeight);
-        totalPdfHeight -= pdfHeight;
+      const imgData = canvas.toDataURL('image/jpeg', 0.98);
+      const pdf = new jsPDF({
+        orientation: 'p',
+        unit: 'mm',
+        format: 'a4',
+      });
 
-        while (totalPdfHeight > 0) {
-            position -= pdfHeight;
-            pdf.addPage();
-            pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, canvasPdfHeight);
-            totalPdfHeight -= pdfHeight;
-        }
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      const imgProps = pdf.getImageProperties(imgData);
+      const imgWidth = imgProps.width;
+      const imgHeight = imgProps.height;
+      const ratio = imgWidth / imgHeight;
+      const canvasPdfHeight = pdfWidth / ratio;
+      
+      let position = 0;
+      let heightLeft = canvasPdfHeight;
 
-        setStatus('Saving PDF...');
-        if(reportData.project.name && reportData.claim.claimNo) {
-          pdf.save(`Claim-Report-${reportData.project.name}-PC${String(reportData.claim.claimNo).padStart(2, '0')}.pdf`);
-        }
-        setStatus('PDF saved successfully.');
-        setIsGenerating(false);
+      pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, canvasPdfHeight);
+      heightLeft -= pdfHeight;
 
+      while (heightLeft > 0) {
+        position -= pdfHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, canvasPdfHeight);
+        heightLeft -= pdfHeight;
+      }
+      
+      setStatus('Saving PDF...');
+      if (reportData.project.name && reportData.claim.claimNo) {
+        pdf.save(
+          `Claim-Report-${reportData.project.name}-PC${String(
+            reportData.claim.claimNo
+          ).padStart(2, '0')}.pdf`
+        );
+      }
+      setStatus('PDF saved successfully.');
     } catch (error) {
-        console.error("Error generating PDF:", error);
-        setStatus(`Error: ${error instanceof Error ? error.message : String(error)}`);
-        setIsGenerating(false);
+      console.error('Error generating PDF:', error);
+      setStatus(`Error: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setIsGenerating(false);
     }
   }, [reportData]);
 
