@@ -37,15 +37,17 @@ export default function PrintReportPage() {
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data.type === 'SEND_REPORT_DATA') {
-        setReportData(event.data.data);
-        setStatus('Previewing Report');
+      // Ensure the message is what we expect and from the parent window
+      if (event.source !== window.opener || event.data.type !== 'SEND_REPORT_DATA') {
+        return;
       }
+      setReportData(event.data.data);
+      setStatus('Previewing Report');
     };
 
     window.addEventListener('message', handleMessage);
 
-    // Request data from opener window in case the message was sent before listener was ready
+    // When the component mounts, send a message to the opener window to request data
     if(window.opener) {
         window.opener.postMessage({ type: 'REQUEST_REPORT_DATA' }, '*');
     }
