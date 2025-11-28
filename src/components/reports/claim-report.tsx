@@ -48,21 +48,16 @@ const formatDate = (dateString: string | undefined) => {
 // --- SUB-COMPONENTS ---
 const ReportHeader: React.FC<{ settings: CompanySettings, claim: Claim }> = ({ settings, claim }) => (
   <div className="p-10 pb-4">
-    <div className="flex justify-between items-center border-b pb-4">
-      <div className="flex items-center gap-4">
-        {settings.logoPreview && (
+    <div className="flex justify-between items-start border-b pb-4">
+      {settings.logoPreview && (
           <div className="relative h-16 w-32">
             <img src={settings.logoPreview} alt="Company Logo" style={{height: '100%', width: '100%', objectFit: 'contain'}} crossOrigin="anonymous" />
           </div>
-        )}
-        <div>
-          <h1 className="font-bold text-lg">{settings.companyName || 'Apex Builders Ltd.'}</h1>
-          <p className="text-xs text-gray-500">{settings.address || '123 Main St, Adelaide, SA'}</p>
-        </div>
-      </div>
+      )}
       <div className="text-right">
-        <p className="text-xs text-gray-500">P: {settings.contactPhone || '(89) 1234 5678'}</p>
-        <p className="text-xs text-gray-500">E: {settings.contactEmail || 'accounts@apexbuilders.com'}</p>
+        <p className="text-xs text-gray-600">{settings.address || '123 Main St, Adelaide, SA'}</p>
+        <p className="text-xs text-gray-600">P: {settings.contactPhone || '(89) 1234 5678'}</p>
+        <p className="text-xs text-gray-600">E: {settings.contactEmail || 'accounts@apexbuilders.com'}</p>
       </div>
     </div>
     <h2 className="text-center font-bold text-xl mt-4">
@@ -74,7 +69,7 @@ const ReportHeader: React.FC<{ settings: CompanySettings, claim: Claim }> = ({ s
 const ReportSection: React.FC<{ title: string; children: React.ReactNode; className?: string }> = ({ title, children, className }) => (
   <div className={`m-4 p-4 bg-gray-50 rounded-xl border border-gray-200 ${className}`}>
     {title && (
-      <h3 className="text-center font-semibold text-white bg-[#F58220] rounded-lg py-1 mb-3 text-sm">
+      <h3 className="text-center font-semibold text-white bg-primary rounded-lg py-1 mb-3 text-sm">
         {title}
       </h3>
     )}
@@ -90,7 +85,7 @@ const DetailGrid: React.FC<{ label: string, value: string | undefined }> = ({ la
 );
 
 const FinancialSummaryRow: React.FC<{label: string; value: number | undefined; isBold?: boolean, isTotal?: boolean, isSubtle?: boolean }> = ({ label, value, isBold, isTotal, isSubtle }) => (
-    <div className={`flex justify-between text-sm py-1 px-2 my-0.5 rounded-md ${isTotal ? 'bg-[#F58220] text-white' : isSubtle ? 'bg-gray-100' : 'bg-white'} ${isBold ? 'font-bold' : ''}`}>
+    <div className={`flex justify-between text-sm py-1 px-2 my-0.5 rounded-md ${isTotal ? 'bg-primary text-white' : isSubtle ? 'bg-gray-100' : 'bg-white'} ${isBold ? 'font-bold' : ''}`}>
         <span>{label}</span>
         <span>{formatCurrency(value)}</span>
     </div>
@@ -98,19 +93,26 @@ const FinancialSummaryRow: React.FC<{label: string; value: number | undefined; i
 
 const PageBreak: React.FC = () => <div style={{ pageBreakAfter: 'always' }}></div>;
 
+const LandscapePage: React.FC<{children: React.ReactNode}> = ({ children }) => (
+    <div>
+        <style>{`@media print { @page { size: landscape; } }`}</style>
+        {children}
+    </div>
+);
+
 // --- MAIN REPORT COMPONENT ---
 export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
-  const { project, claim, companySettings, variations, rfis, eots, schedule, sovItems, allClaims } = props;
+  const { project, claim, companySettings, variations, rfis, eots, schedule, allClaims } = props;
 
   const approvedVariations = useMemo(() => variations.filter(v => v.status === 'Approved'), [variations]);
   const approvedVariationsTotal = useMemo(() => approvedVariations.reduce((sum, v) => sum + (v.value || 0), 0), [approvedVariations]);
   const revisedContractSum = (project.contractTotal || 0) + approvedVariationsTotal;
 
   const previousClaims = useMemo(() => {
-    // Ensure allClaims is an array before filtering
     if (!Array.isArray(allClaims)) return [];
-    return allClaims.filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo);
-  }, [allClaims, claim.claimNo]);
+    // Ensure the current claim is not in the "previous" list, even if its status was somehow "Approved"
+    return allClaims.filter(c => c.status === 'Approved' && c.id !== claim.id && c.claimNo < claim.claimNo);
+  }, [allClaims, claim.id, claim.claimNo]);
 
 
   const allClaimableItems = useMemo(() => {
@@ -129,11 +131,6 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
 
   const progressBreakdown = useMemo(() => {
     if (!claim || !claim.claimItems) return [];
-
-    const allItems = [...(allClaims || [])];
-    if (!allItems.some(c => c.id === claim.id)) {
-        allItems.push(claim);
-    }
     
     return allClaimableItems.map((item, index) => {
         const prevClaimedValue = previousClaims
@@ -160,7 +157,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
             totalCompleted: totalCompletedValue,
         };
     });
-  }, [allClaimableItems, claim, previousClaims, allClaims]);
+  }, [allClaimableItems, claim, previousClaims]);
 
   const grossWorkCompleted = useMemo(() => (claim.claimItems || []).reduce((sum, item) => sum + (item.totalCompleted || 0), 0), [claim.claimItems]);
   
@@ -176,7 +173,14 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
   const retentionOnGross = grossWorkCompleted * (retentionPercentage / 100);
   
   const netWorkCompleted = grossWorkCompleted - retentionOnGross;
-  const netPreviouslyCertified = previousClaims.reduce((acc, c) => acc + (c.claimItems.reduce((s,i)=>s+i.thisPeriod,0) * (1-((c.retentionPercentage||0)/100))),0);
+  
+  const netPreviouslyCertified = useMemo(() => {
+      return previousClaims.reduce((acc, c) => {
+          const claimTotal = (c.claimItems || []).reduce((s, i) => s + (i.thisPeriod || 0), 0);
+          const retentionOnClaim = claimTotal * ((c.retentionPercentage || 0) / 100);
+          return acc + (claimTotal - retentionOnClaim);
+      }, 0);
+  }, [previousClaims]);
   
   const totalAmountClaimedExGst = netWorkCompleted - netPreviouslyCertified;
   const gstAmount = totalAmountClaimedExGst * 0.10; // Assuming 10% GST
@@ -284,7 +288,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
           </table>
         </ReportSection>
         
-        <div className="grid grid-cols-2 gap-4 mt-4">
+        <div className="flex flex-col gap-4 mt-4">
             <ReportSection title="ANNEX A. VARIATIONS REGISTER">
                  <table className="w-full text-xs">
                      <thead><tr className="border-b"><th className="p-1 text-left">Item</th><th className="p-1 text-left">Name</th><th className="p-1 text-left">Type</th><th className="p-1 text-right">Value</th></tr></thead>
@@ -321,15 +325,17 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
       <PageBreak />
       
       {/* --- PAGE 3 --- */}
-      <div className="min-h-[1123px] flex flex-col p-10">
-        <p className="font-bold text-sm">CLAIM NO. {String(claim.claimNo).padStart(2, '0')} - PAGE 3</p>
-         <ReportSection title="ANNEX D. UPDATED SCHEDULE" className="mt-4">
-             <div className='h-96'>
-                {/* We pass dummy functions as this is a read-only view */}
-                <GanttChart tasks={schedule || []} projectStartDate={project.startDate} projectFinishDate={project.finishDate} deleteTask={()=>{}} updateTask={()=>{}} />
-             </div>
-        </ReportSection>
-      </div>
+      <LandscapePage>
+        <div className="min-h-[792px] flex flex-col p-10">
+            <p className="font-bold text-sm">CLAIM NO. {String(claim.claimNo).padStart(2, '0')} - PAGE 3</p>
+            <ReportSection title="ANNEX D. UPDATED SCHEDULE" className="mt-4 flex-grow flex flex-col">
+                <div className='flex-grow h-96'>
+                    {/* We pass dummy functions as this is a read-only view */}
+                    <GanttChart tasks={schedule || []} projectStartDate={project.startDate} projectFinishDate={project.finishDate} deleteTask={()=>{}} updateTask={()=>{}} />
+                </div>
+            </ReportSection>
+        </div>
+      </LandscapePage>
     </div>
   );
 };
