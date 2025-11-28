@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
@@ -15,6 +16,7 @@ import type {
   ScheduleItem,
   SovItem,
 } from '@/lib/types';
+import { useParams, useSearchParams } from 'next/navigation';
 
 type ReportData = {
   project: Project;
@@ -33,25 +35,69 @@ export default function PrintReportPage() {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [status, setStatus] = useState('Initializing report...');
   const [isGenerating, setIsGenerating] = useState(false);
+  const params = useParams();
+  const searchParams = useSearchParams();
+
+  const projectId = params.id as string;
+  const claimId = searchParams.get('claimId');
 
   useEffect(() => {
-    try {
-      const dataString = localStorage.getItem('tempReportData');
-      if (!dataString) {
-        throw new Error('Report data not found in storage.');
-      }
-      const data = JSON.parse(dataString);
-      setReportData(data);
-      setStatus('Previewing Report');
-      // Clean up the temporary data immediately after reading it
-      localStorage.removeItem('tempReportData');
-    } catch (error) {
-      console.error('Failed to load report data:', error);
-      setStatus(
-        error instanceof Error ? error.message : 'Could not load data for the report.'
-      );
+    if (!projectId || !claimId) {
+      setStatus('Error: Missing project or claim ID.');
+      return;
     }
-  }, []);
+
+    const tryLoadData = (attempt = 1) => {
+      try {
+        const projectsRaw = localStorage.getItem('projects');
+        const allClaimsRaw = localStorage.getItem(`claims_${projectId}`);
+
+        if (!projectsRaw || !allClaimsRaw) {
+          throw new Error('Primary project or claim data not found in storage.');
+        }
+
+        const allProjects = JSON.parse(projectsRaw);
+        const allClaims = JSON.parse(allClaimsRaw);
+
+        const project = allProjects.find((p: Project) => p.id === projectId);
+        const claim = allClaims.find((c: Claim) => c.id === claimId);
+
+        if (!project || !claim) {
+          throw new Error('Could not find specific project or claim in data.');
+        }
+        
+        // Load all other optional data, defaulting to empty arrays
+        const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
+        const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
+        const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
+        const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]' );
+        const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
+        const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
+
+        setReportData({
+          project,
+          claim,
+          companySettings,
+          variations,
+          rfis,
+          eots,
+          schedule,
+          sovItems,
+          allClaims
+        });
+        setStatus('Previewing Report');
+      } catch (error) {
+        console.error(`Attempt ${attempt}:`, error);
+        if (attempt < 20) { // Retry up to 20 times (2 seconds)
+          setTimeout(() => tryLoadData(attempt + 1), 100);
+        } else {
+          setStatus(error instanceof Error ? error.message : 'Could not load data for the report.');
+        }
+      }
+    };
+
+    tryLoadData();
+  }, [projectId, claimId]);
 
   const generatePdf = useCallback(async () => {
     if (!reportRef.current || !reportData) {
@@ -66,7 +112,6 @@ export default function PrintReportPage() {
       const canvas = await html2canvas(reportRef.current, {
         scale: 2,
         useCORS: true,
-        allowTaint: true, // This can help with some cross-origin image issues
       });
 
       const imgData = canvas.toDataURL('image/jpeg', 0.98);
@@ -83,10 +128,10 @@ export default function PrintReportPage() {
       const ratio = canvasWidth / canvasHeight;
       const pageImageHeight = pdfWidth / ratio;
 
-      let heightLeft = pageImageHeight * (canvasHeight / pageImageHeight);
+      let heightLeft = canvasHeight * (pdfWidth / canvasWidth);
       let position = 0;
 
-      pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pageImageHeight);
+      pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pageImageHeight);
       heightLeft -= pdfHeight;
 
       while (heightLeft > 0) {
@@ -95,16 +140,16 @@ export default function PrintReportPage() {
         pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pageImageHeight);
         heightLeft -= pdfHeight;
       }
-
+      
+      pdf.save(
+        `Claim-Report-${reportData.project.name}-PC${String(
+          reportData.claim.claimNo
+        ).padStart(2, '0')}.pdf`
+      );
+      
       setStatus('Download Complete');
       setIsGenerating(false);
-      if (reportData.project.name && reportData.claim.claimNo) {
-        pdf.save(
-          `Claim-Report-${reportData.project.name}-PC${String(
-            reportData.claim.claimNo
-          ).padStart(2, '0')}.pdf`
-        );
-      }
+
     } catch (error) {
       console.error('Error generating PDF:', error);
       setStatus(

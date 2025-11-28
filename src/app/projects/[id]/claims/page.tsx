@@ -97,41 +97,11 @@ export default function ProjectClaimsPage() {
   const handleGeneratePdf = useCallback((claim: Claim) => {
     if (!project) return;
     
-    try {
-        // Gather all data required for the report
-        const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
-        const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
-        const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
-        const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]' );
-        const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
-        const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
-        const allClaims = JSON.parse(localStorage.getItem(`claims_${projectId}`) || '[]');
-        
-        const reportData = {
-          project,
-          claim,
-          companySettings,
-          variations,
-          rfis,
-          eots,
-          schedule,
-          sovItems,
-          allClaims
-        };
-        
-        // **IMPORTANT**: Store data in localStorage BEFORE opening the new window.
-        localStorage.setItem('tempReportData', JSON.stringify(reportData));
-        
-        // Open the print window.
-        const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
-        if (!printWindow) {
-            alert('Please allow popups to generate the report.');
-            localStorage.removeItem('tempReportData'); // Clean up if window fails to open
-        }
-
-    } catch (error) {
-        console.error("Failed to prepare data for report generation:", error);
-        alert("An error occurred while preparing the report data.");
+    // Simply open the print window. The print page itself is responsible
+    // for fetching all data from localStorage.
+    const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
+    if (!printWindow) {
+        alert('Please allow popups to generate the report.');
     }
   }, [project, projectId]);
 
