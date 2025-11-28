@@ -13,9 +13,9 @@ import {
 } from '@/components/ui/sidebar';
 import {
   Home,
-  HardHat,
   Settings,
   User,
+  Archive,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -44,6 +44,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: '/', icon: <Home />, label: 'Dashboard' },
+    { href: '/archive', icon: <Archive />, label: 'Archive' },
     { href: '/settings', icon: <Settings />, label: 'Settings' },
   ];
 

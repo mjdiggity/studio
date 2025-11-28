@@ -9,6 +9,7 @@ import {
   PlusCircle,
   Building,
   Upload,
+  Archive,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { Project, Claim, Variation } from '@/lib/types';
@@ -26,9 +27,15 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 export default function DashboardPage() {
-  const { projects, addProject, updateProject, isLoading } = useProjects();
+  const { projects, addProject, updateProject, archiveProject, isLoading } = useProjects();
   const [allClaims, setAllClaims] = useState<Claim[]>([]);
   const [allVariations, setAllVariations] = useState<Variation[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -65,7 +72,7 @@ export default function DashboardPage() {
 
     // Listen for storage events to reload data when it changes in other tabs
     const handleStorageChange = (e: StorageEvent) => {
-        if (e.key?.startsWith('claims_') || e.key?.startsWith('variations_')) {
+        if (e.key?.startsWith('claims_') || e.key?.startsWith('variations_') || e.key === 'projects_updated') {
             loadAssociatedData();
         }
     };
@@ -201,7 +208,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="">
+      <PageHeader title="Dashboard">
         <AddProjectForm onProjectAdded={addProject}>
           <Button>
             <PlusCircle className="mr-2 h-4 w-4" />
@@ -251,10 +258,11 @@ export default function DashboardPage() {
                 project.id
               );
               return (
-                <Link key={project.id} href={`/projects/${project.id}`} className="flex">
-                  <Card
-                    className="flex w-full h-full flex-col justify-between overflow-hidden transition-all hover:shadow-md"
-                  >
+                <Card
+                  key={project.id}
+                  className="flex w-full h-full flex-col justify-between overflow-hidden transition-all hover:shadow-md"
+                >
+                  <Link href={`/projects/${project.id}`} className="flex flex-col flex-grow">
                     <div>
                       <CardHeader className="p-0">
                         <div className="relative h-48 w-full">
@@ -268,18 +276,50 @@ export default function DashboardPage() {
                             className="object-cover"
                             data-ai-hint={'construction building'}
                           />
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="absolute right-2 top-2 h-8 w-8 rounded-full bg-black/30 text-white hover:bg-black/50"
-                            onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                triggerFileUpload(project.id);
-                            }}
-                          >
-                            <Upload className="h-4 w-4" />
-                          </Button>
+                           <div className="absolute right-2 top-2 flex gap-1">
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                       <Button
+                                          size="icon"
+                                          variant="ghost"
+                                          className="h-8 w-8 rounded-full bg-black/30 text-white hover:bg-black/50"
+                                          onClick={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                              triggerFileUpload(project.id);
+                                          }}
+                                        >
+                                          <Upload className="h-4 w-4" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p>Upload Image</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            className="h-8 w-8 rounded-full bg-black/30 text-white hover:bg-black/50"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                archiveProject(project.id);
+                                            }}
+                                            >
+                                            <Archive className="h-4 w-4" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                     <TooltipContent>
+                                      <p>Archive Project</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                            </div>
                         </div>
                       </CardHeader>
                       <CardContent className="p-4">
@@ -303,14 +343,14 @@ export default function DashboardPage() {
                         </div>
                       </CardContent>
                     </div>
-                    <CardFooter className="flex flex-col gap-2 p-4 pt-0">
-                      <Progress value={percentage} className="h-2" />
-                      <span className="w-full text-right text-xs font-semibold text-muted-foreground">{`${percentage.toFixed(
-                        1
-                      )}% Complete`}</span>
-                    </CardFooter>
-                  </Card>
-                </Link>
+                  </Link>
+                  <CardFooter className="flex flex-col gap-2 p-4 pt-0">
+                    <Progress value={percentage} className="h-2" />
+                    <span className="w-full text-right text-xs font-semibold text-muted-foreground">{`${percentage.toFixed(
+                      1
+                    )}% Complete`}</span>
+                  </CardFooter>
+                </Card>
               );
             })}
           </div>

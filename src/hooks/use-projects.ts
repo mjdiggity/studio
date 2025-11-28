@@ -40,72 +40,72 @@ const mockProjectsData: Project[] = [
   },
 ];
 
-// Centralized state management to ensure cross-tab synchronization
-const createSyncedStore = <T,>(key: string, mockData: T[]) => {
-  const listeners: Set<(data: T[]) => void> = new Set();
-  let memoryState: T[] = [];
+type ProjectStore = {
+  active: Project[];
+  archived: Project[];
+};
 
-  const updateStateAndNotify = (newState: T[]) => {
+const createSyncedStore = (mockData: Project[]) => {
+  const listeners: Set<(data: ProjectStore) => void> = new Set();
+  let memoryState: ProjectStore = { active: [], archived: [] };
+
+  const updateStateAndNotify = (newState: ProjectStore) => {
     memoryState = newState;
     try {
       if (typeof window !== 'undefined') {
-        window.localStorage.setItem(key, JSON.stringify(newState));
-        // This event notifies other tabs/windows.
-        window.dispatchEvent(new StorageEvent('storage', { key }));
+        localStorage.setItem('active_projects', JSON.stringify(newState.active));
+        localStorage.setItem('archived_projects', JSON.stringify(newState.archived));
+        window.dispatchEvent(new StorageEvent('storage', { key: 'projects_updated' }));
       }
     } catch (e) {
-      console.error(`Failed to save ${key} to localStorage:`, e);
+      console.error(`Failed to save projects to localStorage:`, e);
     }
-    // Notify listeners in the current tab.
     listeners.forEach((listener) => listener(newState));
   };
   
   const initialize = () => {
-     try {
+    try {
       if (typeof window !== 'undefined') {
-        const savedData = window.localStorage.getItem(key);
-        if (savedData) {
-          memoryState = JSON.parse(savedData);
+        const savedActive = localStorage.getItem('active_projects');
+        const savedArchived = localStorage.getItem('archived_projects');
+        
+        if (savedActive) {
+          memoryState.active = JSON.parse(savedActive);
+          memoryState.archived = savedArchived ? JSON.parse(savedArchived) : [];
         } else {
-          memoryState = mockData;
-          window.localStorage.setItem(key, JSON.stringify(mockData));
+          // If no active projects, initialize with mock data
+          memoryState = { active: mockData, archived: [] };
+          localStorage.setItem('active_projects', JSON.stringify(mockData));
+          localStorage.setItem('archived_projects', JSON.stringify([]));
         }
       }
     } catch (e) {
-      console.error(`Failed to initialize ${key} from localStorage:`, e);
-      memoryState = mockData; // Fallback
+      console.error(`Failed to initialize projects from localStorage:`, e);
+      memoryState = { active: mockData, archived: [] }; // Fallback
     }
   };
 
   initialize();
 
   const useStore = () => {
-    const [state, setState] = useState<T[]>(memoryState);
+    const [state, setState] = useState<ProjectStore>(memoryState);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        // Set initial state and mark loading as false
         setState(memoryState);
         setIsLoading(false);
         
-        const callback = (data: T[]) => {
+        const callback = (data: ProjectStore) => {
             setState(data);
         };
 
         listeners.add(callback);
 
         const handleStorageChange = (e: StorageEvent) => {
-            if (e.key === key) {
-                try {
-                    const savedData = window.localStorage.getItem(key);
-                    if (savedData) {
-                        const newState = JSON.parse(savedData);
-                        memoryState = newState;
-                        callback(newState);
-                    }
-                } catch (err) {
-                    console.error(`Error parsing ${key} from storage event:`, err);
-                }
+            // A generic event to trigger refetch from memoryState
+            if (e.key === 'projects_updated') {
+                initialize();
+                callback(memoryState);
             }
         };
 
@@ -117,17 +117,17 @@ const createSyncedStore = <T,>(key: string, mockData: T[]) => {
         };
     }, []);
 
-    const updateAll = (newState: T[]) => {
+    const updateAll = (newState: ProjectStore) => {
       updateStateAndNotify(newState);
     }
 
     return { state, updateAll, isLoading };
   };
 
-  return { useStore, updateStateAndNotify, getState: () => memoryState };
+  return { useStore, getState: () => memoryState, updateStateAndNotify };
 };
 
-const projectStore = createSyncedStore<Project>('projects', mockProjectsData);
+const projectStore = createSyncedStore(mockProjectsData);
 
 export const useProjects = () => {
   const { state, updateAll, isLoading } = projectStore.useStore();
@@ -140,16 +140,44 @@ export const useProjects = () => {
       logoUrl: `https://picsum.photos/seed/${Date.now()}/600/400`,
     };
     const currentState = projectStore.getState();
-    updateAll([newProject, ...currentState]);
+    updateAll({ ...currentState, active: [newProject, ...currentState.active] });
   }, [updateAll]);
 
   const updateProject = useCallback((updatedProject: Project) => {
     const currentState = projectStore.getState();
-    const newProjects = currentState.map(p =>
-      p.id === updatedProject.id ? updatedProject : p
-    );
-    updateAll(newProjects);
+    const newActive = currentState.active.map(p => p.id === updatedProject.id ? updatedProject : p);
+    const newArchived = currentState.archived.map(p => p.id === updatedProject.id ? updatedProject : p);
+    updateAll({ active: newActive, archived: newArchived });
+  }, [updateAll]);
+  
+  const archiveProject = useCallback((projectId: string) => {
+    const currentState = projectStore.getState();
+    const projectToArchive = currentState.active.find(p => p.id === projectId);
+    if (!projectToArchive) return;
+    
+    const newActive = currentState.active.filter(p => p.id !== projectId);
+    const newArchived = [projectToArchive, ...currentState.archived];
+    updateAll({ active: newActive, archived: newArchived });
+  }, [updateAll]);
+  
+  const unarchiveProject = useCallback((projectId: string) => {
+    const currentState = projectStore.getState();
+    const projectToUnarchive = currentState.archived.find(p => p.id === projectId);
+    if (!projectToUnarchive) return;
+
+    const newArchived = currentState.archived.filter(p => p.id !== projectId);
+    const newActive = [projectToUnarchive, ...currentState.active];
+    updateAll({ active: newActive, archived: newArchived });
   }, [updateAll]);
 
-  return { projects: state, addProject, updateProject, isLoading };
+
+  return { 
+      projects: state.active, 
+      archivedProjects: state.archived,
+      addProject, 
+      updateProject,
+      archiveProject,
+      unarchiveProject,
+      isLoading 
+  };
 };
