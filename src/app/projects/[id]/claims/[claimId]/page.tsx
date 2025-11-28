@@ -4,6 +4,7 @@ import { EditClaimForm } from '@/components/claims/edit-claim-form';
 import type { Claim, Project, Variation } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
+import { useProjects } from '@/hooks/use-projects';
 
 export default function ClaimDetailsPage() {
     const params = useParams();
@@ -13,30 +14,33 @@ export default function ClaimDetailsPage() {
     const [claim, setClaim] = useState<Claim | undefined | null>(undefined);
     const [project, setProject] = useState<Project | null>(null);
     const [variations, setVariations] = useState<Variation[]>([]);
+    const { projects: allProjects, isLoading: isProjectsLoading } = useProjects();
 
 
     useEffect(() => {
-        // FIX: Only fetch claims from localStorage to ensure newly created ones are found.
+        // Now using a combination of hook-managed state and localStorage for robustness.
+        if (isProjectsLoading) return;
+        
+        const foundProject = allProjects.find((p: Project) => p.id === projectId);
+        if (!foundProject) {
+            setProject(null); // Explicitly set to null if not found
+        } else {
+            setProject(foundProject);
+        }
+
         const savedClaimsRaw = localStorage.getItem(`claims_${projectId}`);
         const allClaims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
         
         const foundClaim = allClaims.find((c: Claim) => c.id === claimId);
         setClaim(foundClaim || null);
-
-        // Fetch project from localStorage as well for consistency
-        const savedProjectsRaw = localStorage.getItem('projects');
-        const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
-        const foundProject = allProjects.find((p: Project) => p.id === projectId);
-        setProject(foundProject || null);
         
-        // Fetch variations from localStorage to get the latest status
         const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
         const allVariations = savedVariationsRaw
           ? JSON.parse(savedVariationsRaw)
           : [];
         setVariations(allVariations);
 
-    }, [claimId, projectId]);
+    }, [claimId, projectId, allProjects, isProjectsLoading]);
 
     const handleSaveClaim = useCallback((updatedClaim: Claim) => {
         const savedClaimsRaw = localStorage.getItem(`claims_${projectId}`);
@@ -53,11 +57,11 @@ export default function ClaimDetailsPage() {
         setClaim(updatedClaim); // Update local state as well
     }, [projectId]);
 
-    if (claim === undefined || !project) {
+    if (claim === undefined || isProjectsLoading) {
         return <div>Loading claim...</div>;
     }
 
-    if (claim === null) {
+    if (claim === null || project === null) {
         notFound();
     }
     
