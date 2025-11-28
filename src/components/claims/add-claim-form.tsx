@@ -47,9 +47,10 @@ type AddClaimFormProps = {
   onClaimAdded: (claim: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems'>) => Claim;
   projectId: string;
   isDisabled?: boolean;
+  claims: Claim[];
 };
 
-export function AddClaimForm({ children, onClaimAdded, projectId, isDisabled }: AddClaimFormProps) {
+export function AddClaimForm({ children, onClaimAdded, projectId, isDisabled, claims }: AddClaimFormProps) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const router = useRouter();

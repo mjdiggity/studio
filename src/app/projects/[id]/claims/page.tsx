@@ -21,27 +21,23 @@ import Link from 'next/link';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import { PlusCircle, Settings, Download, Edit, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Claim, ClaimItem, Project, Variation } from '@/lib/types';
+import type { Claim, Project, Variation } from '@/lib/types';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { AddClaimForm } from '@/components/claims/add-claim-form';
 import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
-
-const mockClaims: Claim[] = [
-    { id: 'claim-1', projectId: 'project-1', claimNo: 1, claimPeriodFrom: '2024-02-01', claimPeriodTo: '2024-02-29', claimDate: '2024-03-05', status: 'Approved', claimItems: [ { id: 'ci-1', claimId: 'claim-1', descriptionOfWork: 'Excavation', total: 50000, previous: 0, thisPeriod: 50000, totalCompleted: 50000, balance: 0 }], retentionPercentage: 5 },
-    { id: 'claim-2', projectId: 'project-1', claimNo: 2, claimPeriodFrom: '2024-03-01', claimPeriodTo: '2024-03-31', claimDate: '2024-04-05', status: 'Draft', claimItems: [ { id: 'ci-2', claimId: 'claim-2', descriptionOfWork: 'Foundations', total: 100000, previous: 0, thisPeriod: 75000, totalCompleted: 75000, percentage: 75, balance: 25000 }], retentionPercentage: 5 },
-    { id: 'claim-3', projectId: 'project-3', claimNo: 1, claimPeriodFrom: '2023-01-01', claimPeriodTo: '2023-01-31', claimDate: '2023-02-05', status: 'Approved', claimItems: [ { id: 'ci-3', claimId: 'claim-3', descriptionOfWork: 'Piling Works', total: 2000000, previous: 0, thisPeriod: 1500000, totalCompleted: 1500000, balance: 500000 }], retentionPercentage: 5 },
-
-];
+import { useClaims } from '@/hooks/use-claims';
 
 
 export default function ProjectClaimsPage() {
   const params = useParams();
   const router = useRouter();
   const projectId = params.id as string;
-  const [projectClaims, setProjectClaims] = useState<Claim[]>([]);
+  
+  const { claims: projectClaims, addClaim, isLoading: isClaimsLoading } = useClaims(projectId);
+  
   const [project, setProject] = useState<Project | null>(null);
   const [variations, setVariations] = useState<Variation[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isDataLoading, setIsDataLoading] = useState(true);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,35 +49,12 @@ export default function ProjectClaimsPage() {
     const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
     const allVariations = savedVariationsRaw ? JSON.parse(savedVariationsRaw) : [];
     setVariations(allVariations);
-
-    const savedClaims = localStorage.getItem(`claims_${projectId}`);
-    if (savedClaims) {
-        setProjectClaims(JSON.parse(savedClaims));
-    } else {
-        const filteredClaims = mockClaims.filter(c => c.projectId === projectId);
-        setProjectClaims(filteredClaims);
-    }
-    setIsLoading(false);
+    
+    setIsDataLoading(false);
   }, [projectId]);
 
-  useEffect(() => {
-    // Persist changes to mock data in localStorage
-    if (!isLoading) {
-        localStorage.setItem(`claims_${projectId}`, JSON.stringify(projectClaims));
-    }
-  }, [projectClaims, projectId, isLoading]);
-
   const handleAddClaim = (newClaimData: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems' >) => {
-    const newClaim: Claim = {
-      ...newClaimData,
-      id: `claim-${Date.now()}`,
-      projectId: projectId,
-      claimNo: (projectClaims.length > 0 ? Math.max(...projectClaims.map(c => c.claimNo)) : 0) + 1,
-      status: 'Draft',
-      claimItems: [],
-    };
-    setProjectClaims(prevClaims => [...prevClaims, newClaim]);
-    return newClaim;
+    return addClaim(newClaimData);
   };
   
   const hasDraftClaim = useMemo(() => {
@@ -129,7 +102,7 @@ export default function ProjectClaimsPage() {
 
   }, [project]);
 
-  if (isLoading || !project) {
+  if (isClaimsLoading || isDataLoading || !project) {
     return <div>Loading claims...</div>;
   }
 
@@ -156,7 +129,7 @@ export default function ProjectClaimsPage() {
                 SOV Settings
               </Button>
           </SovSettingsDialog>
-          <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim}>
+          <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim} claims={projectClaims}>
             <Button disabled={hasDraftClaim}>
               <PlusCircle className="mr-2 h-4 w-4" />
               New Claim
@@ -251,7 +224,7 @@ export default function ProjectClaimsPage() {
             <p className="mb-4 mt-2 text-sm text-muted-foreground">
               Get started by creating your first progress claim.
             </p>
-            <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim}>
+            <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim} claims={projectClaims}>
               <Button disabled={hasDraftClaim}>
                 <PlusCircle className="mr-2 h-4 w-4" /> New Claim
               </Button>
@@ -262,5 +235,3 @@ export default function ProjectClaimsPage() {
     </Card>
   );
 }
-
-    
