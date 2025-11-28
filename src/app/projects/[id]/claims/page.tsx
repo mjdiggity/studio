@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -118,10 +119,10 @@ export default function ProjectClaimsPage() {
           allClaims
         };
         
-        // Store it in a temporary item for the print window to pick up
+        // **IMPORTANT**: Store data in localStorage BEFORE opening the new window.
         localStorage.setItem('tempReportData', JSON.stringify(reportData));
         
-        // Open the print window
+        // Open the print window.
         const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
         if (!printWindow) {
             alert('Please allow popups to generate the report.');
