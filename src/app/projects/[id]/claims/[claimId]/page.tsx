@@ -16,28 +16,43 @@ export default function ClaimDetailsPage() {
     const [project, setProject] = useState<Project | null>(null);
     const [variations, setVariations] = useState<Variation[]>([]);
     const [isDataLoading, setIsDataLoading] = useState(true);
-
-    const claim = !isClaimsLoading ? claims.find((c: Claim) => c.id === claimId) : undefined;
+    const [claim, setClaim] = useState<Claim | undefined>(undefined);
 
     useEffect(() => {
+        // This effect will run when the component mounts and when dependencies change.
+        console.log(`[EditPage] useEffect running. Looking for claimId: ${claimId}`);
+
+        // Directly load from localStorage for project and variations.
         const savedProjectsRaw = localStorage.getItem('projects');
+        console.log('[EditPage] Raw projects from localStorage:', savedProjectsRaw);
         const allLocalProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
         const foundProject = allLocalProjects.find((p: Project) => p.id === projectId);
         setProject(foundProject || null);
 
         const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
-        const allVariations = savedVariationsRaw ? JSON.parse(savedVariationsRaw) : [];
-        setVariations(allVariations);
+        setVariations(savedVariationsRaw ? JSON.parse(savedVariationsRaw) : []);
+        
+        // Use the state from the hook once it's no longer loading.
+        if (!isClaimsLoading) {
+            console.log('[EditPage] Claims from useClaims hook:', claims);
+            const foundClaim = claims.find((c: Claim) => c.id === claimId);
+            console.log('[EditPage] Result of find:', foundClaim);
+            setClaim(foundClaim);
+        }
+        
+        // Combined loading state
+        if (project !== null && !isClaimsLoading) {
+             setIsDataLoading(false);
+        }
 
-        setIsDataLoading(false);
-    }, [projectId]);
+    }, [projectId, claimId, isClaimsLoading, claims, project]);
 
     const handleSaveClaim = (updatedClaim: Claim) => {
         updateClaim(updatedClaim.id, updatedClaim);
     };
 
-    if (isClaimsLoading || isDataLoading) {
-        return <div>Loading claim...</div>;
+    if (isDataLoading) {
+        return <div>Loading claim details...</div>;
     }
 
     if (!claim || !project) {

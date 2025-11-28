@@ -53,7 +53,14 @@ export const useClaims = (projectId: string) => {
       status: 'Draft',
       claimItems: [],
     };
-    setClaims(prev => [...prev, newClaim]);
+    
+    // Synchronous update to localStorage to avoid race condition
+    const updatedClaims = [...claims, newClaim];
+    localStorage.setItem(`claims_${projectId}`, JSON.stringify(updatedClaims));
+    console.log('[useClaims] New claim saved to localStorage. ID:', newClaim.id, 'Data:', updatedClaims);
+    
+    setClaims(updatedClaims);
+    
     return newClaim;
   }, [projectId, claims]);
 
