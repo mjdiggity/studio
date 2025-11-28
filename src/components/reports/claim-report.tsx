@@ -3,13 +3,11 @@
 
 import React, { useMemo } from 'react';
 import type { Project, Claim, Variation, RequestForInformation, ExtensionOfTime, ScheduleItem, SovItem } from '@/lib/types';
-import { GanttChart } from '@/components/charts/gantt-chart';
 
 // --- TYPE DEFINITIONS ---
 type CompanySettings = {
   companyName: string;
   address: string;
-
   contactEmail: string;
   contactPhone: string;
   logoPreview: string | null;
@@ -113,7 +111,6 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
 
   const previousClaims = useMemo(() => {
     if (!Array.isArray(allClaims)) return [];
-    // Ensure the current claim is not in the "previous" list, even if its status was somehow "Approved"
     return allClaims.filter(c => c.status === 'Approved' && c.id !== claim.id && c.claimNo < claim.claimNo);
   }, [allClaims, claim.id, claim.claimNo]);
 
@@ -332,10 +329,26 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
         <div className="min-h-[792px] flex flex-col p-10">
             <p className="font-bold text-sm">CLAIM NO. {String(claim.claimNo).padStart(2, '0')} - PAGE 3</p>
             <ReportSection title="ANNEX D. UPDATED SCHEDULE" className="mt-4 flex-grow flex flex-col">
-                <div className='flex-grow h-96'>
-                    {/* We pass dummy functions as this is a read-only view */}
-                    <GanttChart tasks={schedule || []} projectStartDate={project.startDate} projectFinishDate={project.finishDate} deleteTask={()=>{}} updateTask={()=>{}} />
-                </div>
+              <table className="w-full text-xs">
+                <thead className="bg-gray-200">
+                  <tr>
+                    <th className="p-2 text-left">Task Name</th>
+                    <th className="p-2 text-center">Start Date</th>
+                    <th className="p-2 text-center">Finish Date</th>
+                    <th className="p-2 text-center">% Complete</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(schedule || []).map((task) => (
+                    <tr key={task.id} className="border-b even:bg-gray-100">
+                      <td className="p-2">{task.name}</td>
+                      <td className="p-2 text-center">{formatDate(task.startDate)}</td>
+                      <td className="p-2 text-center">{formatDate(task.finishDate)}</td>
+                      <td className="p-2 text-center">{task.percentageComplete}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </ReportSection>
         </div>
       </LandscapePage>
