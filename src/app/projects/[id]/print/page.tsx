@@ -98,14 +98,14 @@ export default function PrintReportPage() {
         const imgRatio = canvasWidth / canvasHeight;
         
         let imgHeight = pdfWidth / imgRatio;
-        let heightLeft = imgHeight;
+        let heightLeft = canvasHeight * (pdfWidth / canvasWidth); // Total height of the canvas image in PDF units
         let position = 0;
         
         pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, imgHeight);
         heightLeft -= pdfHeight;
 
         while (heightLeft > 0) {
-            position = heightLeft - imgHeight;
+            position -= pdfHeight;
             pdf.addPage();
             pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, imgHeight);
             heightLeft -= pdfHeight;
@@ -129,9 +129,10 @@ export default function PrintReportPage() {
 
   useEffect(() => {
     if (!isLoading && reportData) {
+      // Introduce a delay to ensure all assets (images, fonts) are fully loaded
       const timer = setTimeout(() => {
           generatePdf();
-      }, 3000);
+      }, 3000); // 3-second delay
       return () => clearTimeout(timer);
     }
   }, [isLoading, reportData, generatePdf]);
