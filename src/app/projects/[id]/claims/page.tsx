@@ -96,11 +96,45 @@ export default function ProjectClaimsPage() {
   
   const handleGeneratePdf = useCallback((claim: Claim) => {
     if (!project) return;
-    const url = `/projects/${project.id}/print/${claim.id}`;
-    const printWindow = window.open(url, '_blank');
+    
+    const printWindow = window.open(`/projects/${project.id}/print/${claim.id}`, '_blank');
     if (!printWindow) {
       alert('Please allow popups to generate the report.');
+      return;
     }
+
+    // Use a short timeout to ensure the window is ready to receive messages
+    setTimeout(() => {
+      try {
+        const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
+        const variations = JSON.parse(localStorage.getItem(`variations_${project.id}`) || '[]');
+        const rfis = JSON.parse(localStorage.getItem(`rfis_${project.id}`) || '[]');
+        const eots = JSON.parse(localStorage.getItem(`eots_${project.id}`) || '[]');
+        const schedule = JSON.parse(localStorage.getItem(`schedule_${project.id}`) || '[]');
+        const sovItems = JSON.parse(localStorage.getItem(`sov_${project.id}`) || '[]');
+        const allClaims = JSON.parse(localStorage.getItem(`claims_${project.id}`) || '[]');
+
+        const reportData = {
+          project,
+          claim,
+          companySettings,
+          variations,
+          rfis,
+          eots,
+          schedule,
+          sovItems,
+          allClaims
+        };
+        
+        printWindow.postMessage({ type: 'SEND_REPORT_DATA', data: reportData }, '*');
+
+      } catch (error) {
+        console.error("Failed to prepare or send report data:", error);
+        printWindow.close();
+        alert("An error occurred while preparing the report data.");
+      }
+    }, 500);
+
   }, [project]);
 
   if (isClaimsLoading || isDataLoading) {

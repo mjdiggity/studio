@@ -2,7 +2,6 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useParams } from 'next/navigation';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Loader2, Download } from 'lucide-react';
@@ -31,57 +30,30 @@ type ReportData = {
 };
 
 export default function PrintReportPage() {
-  const params = useParams();
-  const projectId = params.id as string;
-  const claimId = params.claimId as string;
-
   const reportRef = useRef<HTMLDivElement>(null);
   const [reportData, setReportData] = useState<ReportData | null>(null);
-  const [status, setStatus] = useState('Initializing report...');
+  const [status, setStatus] = useState('Waiting for report data...');
   const [isGenerating, setIsGenerating] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && projectId && claimId) {
-      try {
-        setStatus('Loading report data...');
-        // Load all data from localStorage
-        const projects: Project[] = JSON.parse(localStorage.getItem('projects') || '[]');
-        const project = projects.find(p => p.id === projectId);
-        
-        const allProjectClaims: Claim[] = JSON.parse(localStorage.getItem(`claims_${projectId}`) || '[]');
-        const claim = allProjectClaims.find(c => c.id === claimId);
-
-        if (!project || !claim) {
-          throw new Error('Project or Claim not found in localStorage.');
-        }
-        
-        const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
-        const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
-        const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
-        const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]');
-        const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
-        const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
-
-        setReportData({
-          project,
-          claim,
-          companySettings,
-          variations,
-          rfis,
-          eots,
-          schedule,
-          sovItems,
-          allClaims: allProjectClaims,
-        });
-
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data.type === 'SEND_REPORT_DATA') {
+        setReportData(event.data.data);
         setStatus('Previewing Report');
-      } catch (error) {
-        console.error('Error loading data from localStorage:', error);
-        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-        setStatus(`Error: ${errorMessage}`);
       }
+    };
+
+    window.addEventListener('message', handleMessage);
+
+    // Request data from opener window in case the message was sent before listener was ready
+    if(window.opener) {
+        window.opener.postMessage({ type: 'REQUEST_REPORT_DATA' }, '*');
     }
-  }, [projectId, claimId]);
+
+    return () => {
+      window.removeEventListener('message', handleMessage);
+    };
+  }, []);
 
   const generatePdf = useCallback(async () => {
     if (!reportRef.current || !reportData) {
