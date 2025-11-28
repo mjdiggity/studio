@@ -39,7 +39,6 @@ export default function ProjectClaimsPage() {
   const [variations, setVariations] = useState<Variation[]>([]);
   const [isDataLoading, setIsDataLoading] = useState(true);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<string | null>(null);
-  const [reportDataCache, setReportDataCache] = useState<any>(null);
 
   useEffect(() => {
     const savedProjectsRaw = localStorage.getItem('projects');
@@ -110,9 +109,12 @@ export default function ProjectClaimsPage() {
             allClaims
         };
         
-        setReportDataCache(fullReportData);
-
         const printWindow = window.open(`/projects/${project.id}/print`, '_blank');
+        if (!printWindow) {
+            alert('Please allow popups to generate the report.');
+            setIsGeneratingPdf(null);
+            return;
+        }
         
         const messageHandler = (event: MessageEvent) => {
             if (event.source === printWindow && event.data === 'ready-for-data') {
