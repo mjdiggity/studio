@@ -2,7 +2,6 @@
 
 import React, { useMemo } from 'react';
 import type { Project, Claim, Variation, RequestForInformation, ExtensionOfTime, ScheduleItem, SovItem } from '@/lib/types';
-import Image from 'next/image';
 import { GanttChart } from '@/components/charts/gantt-chart';
 
 // --- TYPE DEFINITIONS ---
@@ -22,7 +21,6 @@ type ClaimReportProps = {
   rfis: RequestForInformation[];
   eots: ExtensionOfTime[];
   schedule: ScheduleItem[];
-  sovItems: SovItem[];
   allClaims: Claim[];
 };
 
@@ -75,9 +73,11 @@ const ReportHeader: React.FC<{ settings: CompanySettings, claim: Claim }> = ({ s
 
 const ReportSection: React.FC<{ title: string; children: React.ReactNode; className?: string }> = ({ title, children, className }) => (
   <div className={`m-4 p-4 bg-gray-50 rounded-xl border border-gray-200 ${className}`}>
-    <h3 className="text-center font-semibold text-white bg-[#F58220] rounded-lg py-1 mb-3 text-sm">
-      {title}
-    </h3>
+    {title && (
+      <h3 className="text-center font-semibold text-white bg-[#F58220] rounded-lg py-1 mb-3 text-sm">
+        {title}
+      </h3>
+    )}
     {children}
   </div>
 );
@@ -89,8 +89,8 @@ const DetailGrid: React.FC<{ label: string, value: string | undefined }> = ({ la
     </div>
 );
 
-const FinancialSummaryRow: React.FC<{label: string; value: number | undefined; isBold?: boolean, isTotal?: boolean }> = ({ label, value, isBold, isTotal }) => (
-    <div className={`flex justify-between text-sm py-1 px-2 my-0.5 rounded-md ${isTotal ? 'bg-[#F58220] text-white' : 'bg-gray-200'} ${isBold ? 'font-bold' : ''}`}>
+const FinancialSummaryRow: React.FC<{label: string; value: number | undefined; isBold?: boolean, isTotal?: boolean, isSubtle?: boolean }> = ({ label, value, isBold, isTotal, isSubtle }) => (
+    <div className={`flex justify-between text-sm py-1 px-2 my-0.5 rounded-md ${isTotal ? 'bg-[#F58220] text-white' : isSubtle ? 'bg-gray-100' : 'bg-white'} ${isBold ? 'font-bold' : ''}`}>
         <span>{label}</span>
         <span>{formatCurrency(value)}</span>
     </div>
@@ -114,7 +114,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
 
 
   const allClaimableItems = useMemo(() => {
-    const sovAsClaimable = sovItems.map(item => ({
+    const sovAsClaimable = (sovItems || []).map(item => ({
         id: item.id,
         description: item.description,
         value: item.value || 0,
@@ -129,12 +129,19 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
 
   const progressBreakdown = useMemo(() => {
     if (!claim || !claim.claimItems) return [];
+
+    const allItems = [...(allClaims || [])];
+    if (!allItems.some(c => c.id === claim.id)) {
+        allItems.push(claim);
+    }
+    
     return allClaimableItems.map((item, index) => {
-        const currentClaimItem = claim.claimItems?.find(ci => ci.id === item.id);
         const prevClaimedValue = previousClaims
             .flatMap(c => c.claimItems || [])
             .filter(ci => ci.id === item.id)
             .reduce((sum, ci) => sum + (ci.thisPeriod || 0), 0);
+        
+        const currentClaimItem = claim.claimItems?.find(ci => ci.id === item.id);
 
         const thisPeriodValue = currentClaimItem?.thisPeriod || 0;
         const totalCompletedValue = prevClaimedValue + thisPeriodValue;
@@ -153,7 +160,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
             totalCompleted: totalCompletedValue,
         };
     });
-  }, [allClaimableItems, claim, previousClaims]);
+  }, [allClaimableItems, claim, previousClaims, allClaims]);
 
   const grossWorkCompleted = useMemo(() => (claim.claimItems || []).reduce((sum, item) => sum + (item.totalCompleted || 0), 0), [claim.claimItems]);
   
@@ -167,10 +174,9 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
 
   const retentionPercentage = claim.retentionPercentage || 0;
   const retentionOnGross = grossWorkCompleted * (retentionPercentage / 100);
-  const retentionOnPrevious = correctPreviouslyCertified * (retentionPercentage / 100);
   
   const netWorkCompleted = grossWorkCompleted - retentionOnGross;
-  const netPreviouslyCertified = correctPreviouslyCertified - retentionOnPrevious;
+  const netPreviouslyCertified = previousClaims.reduce((acc, c) => acc + (c.claimItems.reduce((s,i)=>s+i.thisPeriod,0) * (1-((c.retentionPercentage||0)/100))),0);
   
   const totalAmountClaimedExGst = netWorkCompleted - netPreviouslyCertified;
   const gstAmount = totalAmountClaimedExGst * 0.10; // Assuming 10% GST
@@ -191,7 +197,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
       <div className="min-h-[1123px] flex flex-col">
         <ReportHeader settings={companySettings} claim={claim} />
         <div className="p-6 pt-2 grid grid-cols-2 gap-4">
-            <ReportSection title="PROJECT & CLAIM DETAILS">
+            <ReportSection title="">
                 <DetailGrid label="Project Name" value={project.name} />
                 <DetailGrid label="Client" value={project.client} />
                 <DetailGrid label="Site Address" value={project.address} />
@@ -207,14 +213,14 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
 
         <div className="px-6">
             <ReportSection title="CONTRACT FINANCIAL SUMMARY">
-                 <FinancialSummaryRow label="Original Contract Sum" value={project.contractTotal} />
-                 <FinancialSummaryRow label="(+) Approved Variations (Annex A)" value={approvedVariationsTotal} />
+                 <FinancialSummaryRow label="Original Contract Sum" value={project.contractTotal} isSubtle />
+                 <FinancialSummaryRow label="(+) Approved Variations (Annex A)" value={approvedVariationsTotal} isSubtle />
                  <FinancialSummaryRow label="(=) REVISED CONTRACT SUM" value={revisedContractSum} isBold />
-                 <FinancialSummaryRow label="Gross Value of Work Completed" value={grossWorkCompleted} />
-                 <FinancialSummaryRow label={`(-) Less Retention (${retentionPercentage}%)`} value={-retentionOnGross} />
-                 <FinancialSummaryRow label="(-) Less Previously Certified" value={-correctPreviouslyCertified} />
+                 <FinancialSummaryRow label="Gross Value of Work Completed" value={grossWorkCompleted} isSubtle />
+                 <FinancialSummaryRow label={`(-) Less Retention (${retentionPercentage}%)`} value={-retentionOnGross} isSubtle />
+                 <FinancialSummaryRow label="(-) Less Previously Certified" value={-netPreviouslyCertified} isSubtle />
                  <FinancialSummaryRow label="TOTAL AMOUNT CLAIMED (Excl. GST)" value={totalAmountClaimedExGst} isBold />
-                 <FinancialSummaryRow label="(+) GST (10%)" value={gstAmount} />
+                 <FinancialSummaryRow label="(+) GST (10%)" value={gstAmount} isSubtle />
                  <FinancialSummaryRow label="TOTAL PAYABLE THIS CLAIM (Incl. GST)" value={totalPayable} isTotal />
             </ReportSection>
         </div>
@@ -256,7 +262,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
             </thead>
             <tbody>
               {progressBreakdown.map((item, index) => (
-                <tr key={index} className="border-b">
+                <tr key={index} className="border-b even:bg-gray-100">
                   <td className="p-2">{item.itemNo}</td>
                   <td className="p-2">{item.description}</td>
                   <td className="p-2 text-right">{formatCurrency(item.contractValue)}</td>
@@ -283,7 +289,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
                  <table className="w-full text-xs">
                      <thead><tr className="border-b"><th className="p-1 text-left">Item</th><th className="p-1 text-left">Name</th><th className="p-1 text-left">Type</th><th className="p-1 text-right">Value</th></tr></thead>
                      <tbody>
-                         {approvedVariations.map(v => (
+                         {(approvedVariations || []).map(v => (
                              <tr key={v.id}><td className="p-1">{v.voNo}</td><td className="p-1">{v.description}</td><td className="p-1">{v.status}</td><td className="p-1 text-right">{formatCurrency(v.value)}</td></tr>
                          ))}
                      </tbody>
@@ -293,7 +299,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
                  <table className="w-full text-xs">
                      <thead><tr className="border-b"><th className="p-1 text-left">Item</th><th className="p-1 text-left">Name</th><th className="p-1 text-right">Status</th></tr></thead>
                      <tbody>
-                         {rfis.map(r => (
+                         {(rfis || []).map(r => (
                              <tr key={r.id}><td className="p-1">{`RFI-${String(r.rfiNo).padStart(2,'0')}`}</td><td className="p-1">{r.subject}</td><td className={`p-1 text-right font-semibold ${r.answer ? 'text-green-600' : 'text-red-600'}`}>{r.answer ? 'Closed' : 'OPEN'}</td></tr>
                          ))}
                      </tbody>
@@ -303,22 +309,27 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
                   <table className="w-full text-xs">
                      <thead><tr className="border-b"><th className="p-1 text-left">Item</th><th className="p-1 text-left">Name</th><th className="p-1 text-left">Type</th></tr></thead>
                      <tbody>
-                         {eots.filter(e=>e.status === 'Approved').map(e => (
+                         {(eots || []).filter(e=>e.status === 'Approved').map(e => (
                              <tr key={e.id}><td className="p-1">{`EOT-${String(e.eotNo).padStart(2,'0')}`}</td><td className="p-1">{e.reason}</td><td className="p-1">{e.status}</td></tr>
                          ))}
 </tbody>
                  </table>
             </ReportSection>
-             <ReportSection title="ANNEX D. UPDATED SCHEDULE">
-                 <div className='h-48'>
-                    {/* We pass dummy functions as this is a read-only view */}
-                    <GanttChart tasks={schedule} projectStartDate={project.startDate} projectFinishDate={project.finishDate} deleteTask={()=>{}} updateTask={()=>{}} />
-                 </div>
-            </ReportSection>
         </div>
+      </div>
+
+      <PageBreak />
+      
+      {/* --- PAGE 3 --- */}
+      <div className="min-h-[1123px] flex flex-col p-10">
+        <p className="font-bold text-sm">CLAIM NO. {String(claim.claimNo).padStart(2, '0')} - PAGE 3</p>
+         <ReportSection title="ANNEX D. UPDATED SCHEDULE" className="mt-4">
+             <div className='h-96'>
+                {/* We pass dummy functions as this is a read-only view */}
+                <GanttChart tasks={schedule || []} projectStartDate={project.startDate} projectFinishDate={project.finishDate} deleteTask={()=>{}} updateTask={()=>{}} />
+             </div>
+        </ReportSection>
       </div>
     </div>
   );
 };
-
-    
