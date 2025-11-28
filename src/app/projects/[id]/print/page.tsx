@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Download } from 'lucide-react';
 import { ClaimReport } from '@/components/reports/claim-report';
+import { Button } from '@/components/ui/button';
 import type { Project, Claim, Variation, RequestForInformation, ExtensionOfTime, ScheduleItem, SovItem } from '@/lib/types';
 
 
@@ -23,7 +25,46 @@ type ReportData = {
 export default function PrintReportPage() {
   const reportRef = useRef<HTMLDivElement>(null);
   const [reportData, setReportData] = useState<ReportData | null>(null);
-  const [status, setStatus] = useState('Initializing...');
+  const [status, setStatus] = useState('Loading report data...');
+  const [isLoading, setIsLoading] = useState(true);
+
+  const searchParams = useSearchParams();
+  const claimId = searchParams.get('claimId');
+  const projectId = window.location.pathname.split('/')[2];
+
+  useEffect(() => {
+    if (!claimId || !projectId) {
+      setStatus('Error: Missing Claim ID or Project ID.');
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const project = JSON.parse(localStorage.getItem('projects') || '[]').find((p: Project) => p.id === projectId);
+      const allClaims = JSON.parse(localStorage.getItem(`claims_${projectId}`) || '[]');
+      const claim = allClaims.find((c: Claim) => c.id === claimId);
+      
+      if (!project || !claim) {
+        setStatus('Error: Could not load data for the report.');
+        setIsLoading(false);
+        return;
+      }
+      
+      const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
+      const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
+      const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
+      const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]');
+      const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
+      const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
+      
+      setReportData({ project, claim, companySettings, variations, rfis, eots, schedule, sovItems, allClaims });
+    } catch (error) {
+      console.error("Error loading data from localStorage:", error);
+      setStatus(`Error: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [claimId, projectId]);
 
   const generatePdf = useCallback(async () => {
     if (!reportRef.current || !reportData) {
@@ -53,18 +94,17 @@ export default function PrintReportPage() {
       const ratio = canvasWidth / canvasHeight;
       const pageImageHeight = pdfWidth / ratio;
       
-      let heightLeft = canvasHeight;
+      let heightLeft = pageImageHeight * (canvasHeight / pageImageHeight);
       let position = 0;
 
-      pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfWidth / ratio);
-      heightLeft -= (pdfHeight * canvasWidth) / pdfWidth;
-
+      pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pageImageHeight);
+      heightLeft -= pdfHeight;
 
       while (heightLeft > 0) {
-        position -= pageImageHeight;
+        position -= pdfHeight;
         pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfWidth/ratio);
-        heightLeft -= (pdfHeight * canvasWidth) / pdfWidth;
+        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pageImageHeight);
+        heightLeft -= pdfHeight;
       }
       
       setStatus('Saving PDF...');
@@ -75,47 +115,15 @@ export default function PrintReportPage() {
           ).padStart(2, '0')}.pdf`
         );
       }
-      setStatus('PDF saved successfully.');
+      setStatus('Download Complete');
     } catch (error) {
       console.error('Error generating PDF:', error);
       setStatus(`Error: ${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-        if(window.opener) {
-            window.opener.postMessage('pdf-generation-complete', '*');
-        }
-        setTimeout(() => window.close(), 500);
     }
   }, [reportData]);
 
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-        // Basic security check
-        if (!event.source) return;
-        setReportData(event.data);
-    };
 
-    window.addEventListener('message', handleMessage);
-
-    // Announce readiness to the parent window
-    if (window.opener) {
-      window.opener.postMessage('ready-for-data', '*');
-    }
-
-    return () => {
-      window.removeEventListener('message', handleMessage);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (reportData) {
-      // Small delay to ensure the DOM is fully updated with the new reportData
-      setTimeout(() => {
-        generatePdf();
-      }, 1000);
-    }
-  }, [reportData, generatePdf]);
-
-  if (!reportData) {
+  if (isLoading || !reportData) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white text-gray-800">
         <Loader2 className="mb-4 h-12 w-12 animate-spin" />
@@ -127,12 +135,18 @@ export default function PrintReportPage() {
 
   return (
     <div className='bg-gray-100'>
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/50 text-white">
-          <Loader2 className="mb-4 h-12 w-12 animate-spin" />
-          <h1 className="text-xl font-bold">Generating Your Report</h1>
-          <p className="mt-2 text-sm">{status}</p>
-      </div>
-      <main className="flex justify-center p-4 opacity-0">
+       <header className="sticky top-0 z-50 flex h-16 items-center justify-between bg-white px-4 shadow-md">
+        <h1 className="text-lg font-semibold">Report Preview</h1>
+        <Button onClick={generatePdf} disabled={status === 'Generating PDF...'}>
+          {status === 'Generating PDF...' ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="mr-2 h-4 w-4" />
+          )}
+          {status === 'Generating PDF...' ? 'Generating...' : 'Download PDF'}
+        </Button>
+      </header>
+      <main className="flex justify-center p-4">
         <div className="bg-white shadow-lg" style={{ width: '210mm' }}>
           <div ref={reportRef}>
             <ClaimReport {...reportData} />

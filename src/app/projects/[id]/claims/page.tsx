@@ -41,16 +41,26 @@ export default function ProjectClaimsPage() {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<string | null>(null);
 
   useEffect(() => {
-    const savedProjectsRaw = localStorage.getItem('projects');
-    const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
-    const foundProject = allProjects.find((p: Project) => p.id === projectId);
-    setProject(foundProject || null);
-    
-    const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
-    const allVariations = savedVariationsRaw ? JSON.parse(savedVariationsRaw) : [];
-    setVariations(allVariations);
-    
-    setIsDataLoading(false);
+    // This effect ensures project data is loaded from localStorage.
+    if (typeof window !== 'undefined') {
+        try {
+            const savedProjectsRaw = localStorage.getItem('projects');
+            if (savedProjectsRaw) {
+                const allProjects = JSON.parse(savedProjectsRaw);
+                const foundProject = allProjects.find((p: Project) => p.id === projectId);
+                setProject(foundProject || null);
+            }
+            
+            const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
+            if(savedVariationsRaw) {
+                setVariations(JSON.parse(savedVariationsRaw));
+            }
+        } catch (e) {
+            console.error("Failed to load project data from localStorage", e);
+        } finally {
+            setIsDataLoading(false);
+        }
+    }
   }, [projectId]);
 
   const handleAddClaim = (newClaimData: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems' >) => {
@@ -86,52 +96,13 @@ export default function ProjectClaimsPage() {
   
   const handleGeneratePdf = useCallback(async (claim: Claim) => {
     if (!project) return;
-    setIsGeneratingPdf(claim.id);
-
-    try {
-        const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
-        const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
-        const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
-        const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]');
-        const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
-        const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
-        const allClaims = JSON.parse(localStorage.getItem(`claims_${projectId}`) || '[]');
-
-        const fullReportData = {
-            project,
-            claim,
-            companySettings,
-            variations,
-            rfis,
-            eots,
-            schedule,
-            sovItems,
-            allClaims
-        };
-        
-        const printWindow = window.open(`/projects/${project.id}/print`, '_blank');
-        if (!printWindow) {
-            alert('Please allow popups to generate the report.');
-            setIsGeneratingPdf(null);
-            return;
-        }
-        
-        const messageHandler = (event: MessageEvent) => {
-            if (event.source === printWindow && event.data === 'ready-for-data') {
-                printWindow.postMessage(fullReportData, '*');
-            }
-            if (event.source === printWindow && event.data === 'pdf-generation-complete') {
-                setIsGeneratingPdf(null);
-                window.removeEventListener('message', messageHandler);
-            }
-        };
-        window.addEventListener('message', messageHandler);
-
-    } catch (error) {
-        console.error("Error preparing report data:", error);
-        setIsGeneratingPdf(null);
+    
+    // Just open the print window. It will handle its own data loading and PDF generation.
+    const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
+    if (!printWindow) {
+        alert('Please allow popups to generate the report.');
     }
-  }, [project, projectId]);
+  }, [project]);
 
   if (isClaimsLoading || isDataLoading) {
     return <div>Loading claims...</div>;
