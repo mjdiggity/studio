@@ -104,7 +104,7 @@ export default function ProjectClaimsPage() {
     }
   
     const messageHandler = (event: MessageEvent) => {
-      // Ensure the message is from the popup we opened
+      // Ensure the message is from the popup we opened and is the correct type
       if (event.source !== printWindow || event.data.type !== 'REQUEST_REPORT_DATA') {
         return;
       }
