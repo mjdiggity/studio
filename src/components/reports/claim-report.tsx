@@ -28,7 +28,7 @@ type ClaimReportProps = {
 
 // --- HELPER FUNCTIONS ---
 const formatCurrency = (value: number | undefined) => {
-    if (value === undefined || value === null) return '$0.00';
+    if (value === undefined || value === null || isNaN(value)) return '$0.00';
     return new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'USD',
@@ -103,8 +103,8 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
   const { project, claim, companySettings, variations, rfis, eots, schedule, sovItems, allClaims } = props;
 
   const approvedVariations = useMemo(() => variations.filter(v => v.status === 'Approved'), [variations]);
-  const approvedVariationsTotal = useMemo(() => approvedVariations.reduce((sum, v) => sum + v.value, 0), [approvedVariations]);
-  const revisedContractSum = project.contractTotal + approvedVariationsTotal;
+  const approvedVariationsTotal = useMemo(() => approvedVariations.reduce((sum, v) => sum + (v.value || 0), 0), [approvedVariations]);
+  const revisedContractSum = (project.contractTotal || 0) + approvedVariationsTotal;
 
   const previousClaims = useMemo(() => allClaims.filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo), [allClaims, claim.claimNo]);
 
@@ -112,12 +112,12 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
     const sovAsClaimable = sovItems.map(item => ({
         id: item.id,
         description: item.description,
-        value: item.value,
+        value: item.value || 0,
     }));
     const variationsAsClaimable = approvedVariations.map(v => ({
         id: v.id,
         description: `${v.voNo}: ${v.description}`,
-        value: v.value,
+        value: v.value || 0,
     }));
     return [...sovAsClaimable, ...variationsAsClaimable];
   }, [sovItems, approvedVariations]);
@@ -129,7 +129,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
         const prevClaimedValue = previousClaims
             .flatMap(c => c.claimItems || [])
             .filter(ci => ci.id === item.id)
-            .reduce((sum, ci) => sum + ci.thisPeriod, 0);
+            .reduce((sum, ci) => sum + (ci.thisPeriod || 0), 0);
 
         const thisPeriodValue = currentClaimItem?.thisPeriod || 0;
         const totalCompletedValue = prevClaimedValue + thisPeriodValue;
@@ -150,18 +150,21 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
     });
   }, [allClaimableItems, claim, previousClaims]);
 
-  const grossWorkCompleted = useMemo(() => (claim.claimItems || []).reduce((sum, item) => sum + item.totalCompleted, 0), [claim.claimItems]);
-  const lessPreviouslyCertified = useMemo(() => previousClaims.flatMap(c => c.claimItems || []).reduce((sum, ci) => sum + ci.totalCompleted, 0), [previousClaims]);
+  const grossWorkCompleted = useMemo(() => (claim.claimItems || []).reduce((sum, item) => sum + (item.totalCompleted || 0), 0), [claim.claimItems]);
+  
+  // FIX: This is the correct way to calculate the previously certified amount.
+  const correctPreviouslyCertified = useMemo(() => {
+    return previousClaims
+      .flatMap(c => c.claimItems || [])
+      .reduce((sum, ci) => sum + (ci.thisPeriod || 0), 0);
+  }, [previousClaims]);
 
-  //This is wrong, lessPreviouslyCertified should just be the sum of `thisPeriod` of previous claims.
-   const correctPreviouslyCertified = useMemo(() => previousClaims.flatMap(c => c.claimItems || []).reduce((sum, ci) => sum + ci.thisPeriod, 0), [previousClaims]);
-   const valueOfWorkThisPeriod = grossWorkCompleted - correctPreviouslyCertified;
+  const valueOfWorkThisPeriod = grossWorkCompleted - correctPreviouslyCertified;
 
-
-  const retentionOnGross = grossWorkCompleted * (claim.retentionPercentage / 100);
-  const retentionOnPrevious = correctPreviouslyCertified * (claim.retentionPercentage / 100);
-  const retentionThisClaim = valueOfWorkThisPeriod * (claim.retentionPercentage / 100);
-
+  const retentionPercentage = claim.retentionPercentage || 0;
+  const retentionOnGross = grossWorkCompleted * (retentionPercentage / 100);
+  const retentionOnPrevious = correctPreviouslyCertified * (retentionPercentage / 100);
+  
   const netWorkCompleted = grossWorkCompleted - retentionOnGross;
   const netPreviouslyCertified = correctPreviouslyCertified - retentionOnPrevious;
   
@@ -171,8 +174,8 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
   
   const totalBreakdown = useMemo(() => {
     return progressBreakdown.reduce((acc, item) => {
-        acc.contractValue += item.contractValue;
-        acc.totalCompleted += item.totalCompleted;
+        acc.contractValue += item.contractValue || 0;
+        acc.totalCompleted += item.totalCompleted || 0;
         return acc;
     }, { contractValue: 0, totalCompleted: 0 });
   }, [progressBreakdown]);
@@ -204,7 +207,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
                  <FinancialSummaryRow label="(+) Approved Variations (Annex A)" value={approvedVariationsTotal} />
                  <FinancialSummaryRow label="(=) REVISED CONTRACT SUM" value={revisedContractSum} isBold />
                  <FinancialSummaryRow label="Gross Value of Work Completed" value={grossWorkCompleted} />
-                 <FinancialSummaryRow label={`(-) Less Retention (${claim.retentionPercentage}%)`} value={-retentionOnGross} />
+                 <FinancialSummaryRow label={`(-) Less Retention (${retentionPercentage}%)`} value={-retentionOnGross} />
                  <FinancialSummaryRow label="(-) Less Previously Certified" value={-correctPreviouslyCertified} />
                  <FinancialSummaryRow label="TOTAL AMOUNT CLAIMED (Excl. GST)" value={totalAmountClaimedExGst} isBold />
                  <FinancialSummaryRow label="(+) GST (10%)" value={gstAmount} />
