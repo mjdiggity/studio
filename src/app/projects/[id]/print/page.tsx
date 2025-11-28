@@ -7,8 +7,15 @@ import html2canvas from 'html2canvas';
 import { Loader2, Download } from 'lucide-react';
 import { ClaimReport } from '@/components/reports/claim-report';
 import { Button } from '@/components/ui/button';
-import type { Project, Claim, Variation, RequestForInformation, ExtensionOfTime, ScheduleItem, SovItem } from '@/lib/types';
-
+import type {
+  Project,
+  Claim,
+  Variation,
+  RequestForInformation,
+  ExtensionOfTime,
+  ScheduleItem,
+  SovItem,
+} from '@/lib/types';
 
 type ReportData = {
   project: Project;
@@ -30,7 +37,10 @@ export default function PrintReportPage() {
 
   const searchParams = useSearchParams();
   const claimId = searchParams.get('claimId');
-  const projectId = window.location.pathname.split('/')[2];
+  const projectId =
+    typeof window !== 'undefined'
+      ? window.location.pathname.split('/')[2]
+      : '';
 
   useEffect(() => {
     if (!claimId || !projectId) {
@@ -39,31 +49,73 @@ export default function PrintReportPage() {
       return;
     }
 
-    try {
-      const project = JSON.parse(localStorage.getItem('projects') || '[]').find((p: Project) => p.id === projectId);
-      const allClaims = JSON.parse(localStorage.getItem(`claims_${projectId}`) || '[]');
-      const claim = allClaims.find((c: Claim) => c.id === claimId);
-      
-      if (!project || !claim) {
-        setStatus('Error: Could not load data for the report.');
+    const maxRetries = 20; // 20 * 100ms = 2 seconds total
+    let attempt = 0;
+
+    const tryLoadData = () => {
+      try {
+        const projectJSON = localStorage.getItem('projects');
+        const allClaimsJSON = localStorage.getItem(`claims_${projectId}`);
+
+        if (!projectJSON || !allClaimsJSON) {
+          throw new Error('Data not yet available in localStorage.');
+        }
+
+        const project = JSON.parse(projectJSON).find(
+          (p: Project) => p.id === projectId
+        );
+        const allClaims = JSON.parse(allClaimsJSON);
+        const claim = allClaims.find((c: Claim) => c.id === claimId);
+
+        if (!project || !claim) {
+          throw new Error('Could not find specific project or claim in data.');
+        }
+
+        // If we get here, data is valid. Load everything.
+        const companySettings = JSON.parse(
+          localStorage.getItem('companySettings') || '{}'
+        );
+        const variations = JSON.parse(
+          localStorage.getItem(`variations_${projectId}`) || '[]'
+        );
+        const rfis = JSON.parse(
+          localStorage.getItem(`rfis_${projectId}`) || '[]'
+        );
+        const eots = JSON.parse(
+          localStorage.getItem(`eots_${projectId}`) || '[]'
+        );
+        const schedule = JSON.parse(
+          localStorage.getItem(`schedule_${projectId}`) || '[]'
+        );
+        const sovItems = JSON.parse(
+          localStorage.getItem(`sov_${projectId}`) || '[]'
+        );
+
+        setReportData({
+          project,
+          claim,
+          companySettings,
+          variations,
+          rfis,
+          eots,
+          schedule,
+          sovItems,
+          allClaims,
+        });
         setIsLoading(false);
-        return;
+      } catch (error) {
+        attempt++;
+        if (attempt < maxRetries) {
+          setTimeout(tryLoadData, 100); // Retry after 100ms
+        } else {
+          console.error('Failed to load data after multiple retries:', error);
+          setStatus('Error: Could not load data for the report.');
+          setIsLoading(false);
+        }
       }
-      
-      const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
-      const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
-      const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
-      const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]');
-      const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
-      const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
-      
-      setReportData({ project, claim, companySettings, variations, rfis, eots, schedule, sovItems, allClaims });
-    } catch (error) {
-      console.error("Error loading data from localStorage:", error);
-      setStatus(`Error: ${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-      setIsLoading(false);
-    }
+    };
+
+    tryLoadData();
   }, [claimId, projectId]);
 
   const generatePdf = useCallback(async () => {
@@ -71,7 +123,7 @@ export default function PrintReportPage() {
       setStatus('Waiting for report content...');
       return;
     }
-    
+
     setStatus('Generating PDF...');
 
     try {
@@ -93,7 +145,7 @@ export default function PrintReportPage() {
       const canvasHeight = canvas.height;
       const ratio = canvasWidth / canvasHeight;
       const pageImageHeight = pdfWidth / ratio;
-      
+
       let heightLeft = pageImageHeight * (canvasHeight / pageImageHeight);
       let position = 0;
 
@@ -106,7 +158,7 @@ export default function PrintReportPage() {
         pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pageImageHeight);
         heightLeft -= pdfHeight;
       }
-      
+
       setStatus('Saving PDF...');
       if (reportData.project.name && reportData.claim.claimNo) {
         pdf.save(
@@ -118,10 +170,11 @@ export default function PrintReportPage() {
       setStatus('Download Complete');
     } catch (error) {
       console.error('Error generating PDF:', error);
-      setStatus(`Error: ${error instanceof Error ? error.message : String(error)}`);
+      setStatus(
+        `Error: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }, [reportData]);
-
 
   if (isLoading || !reportData) {
     return (
@@ -134,8 +187,8 @@ export default function PrintReportPage() {
   }
 
   return (
-    <div className='bg-gray-100'>
-       <header className="sticky top-0 z-50 flex h-16 items-center justify-between bg-white px-4 shadow-md">
+    <div className="bg-gray-100">
+      <header className="sticky top-0 z-50 flex h-16 items-center justify-between bg-white px-4 shadow-md">
         <h1 className="text-lg font-semibold">Report Preview</h1>
         <Button onClick={generatePdf} disabled={status === 'Generating PDF...'}>
           {status === 'Generating PDF...' ? (
