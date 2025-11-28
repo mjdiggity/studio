@@ -25,13 +25,6 @@ import { useEffect, useState, useMemo } from 'react';
 import { AddVariationForm } from '@/components/variations/add-variation-form';
 import { EditVariationForm } from '@/components/variations/edit-variation-form';
 
-const mockVariations: Variation[] = [
-    { id: 'v1', projectId: 'project-1', voNo: 'VO-01', description: 'Additional floor', value: 500000, eotDays: 10, status: 'Approved' },
-    { id: 'v2', projectId: 'project-1', voNo: 'VO-02', description: 'Upgrade finishes', value: 150000, eotDays: 0, status: 'Proposed' },
-    { id: 'v3', projectId: 'project-2', voNo: 'VO-01', description: 'Landscaping changes', value: 80000, eotDays: 0, status: 'Rejected' },
-];
-
-
 export default function ProjectVariationsPage() {
   const params = useParams();
   const projectId = params.id as string;
@@ -39,20 +32,32 @@ export default function ProjectVariationsPage() {
   const [isLoading, setIsLoading] = useState(true);
   
   useEffect(() => {
-    // In a real app, you would fetch this data.
-    // For this mock setup, we'll use localStorage to persist changes across reloads.
-    const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
-    const allVariations = savedVariationsRaw
-      ? JSON.parse(savedVariationsRaw)
-      : mockVariations.filter(v => v.projectId === projectId);
-    
-    setProjectVariations(allVariations);
-    setIsLoading(false);
+    if (typeof window !== 'undefined') {
+      try {
+        const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
+        if (savedVariationsRaw) {
+          setProjectVariations(JSON.parse(savedVariationsRaw));
+        } else {
+            const initialVariations: Variation[] = [];
+            setProjectVariations(initialVariations);
+            localStorage.setItem(`variations_${projectId}`, JSON.stringify(initialVariations));
+        }
+      } catch (error) {
+        console.error('Error reading variations from localStorage', error);
+        setProjectVariations([]);
+      } finally {
+        setIsLoading(false);
+      }
+    }
   }, [projectId]);
 
   useEffect(() => {
     if (!isLoading) {
-        localStorage.setItem(`variations_${projectId}`, JSON.stringify(projectVariations));
+        try {
+            localStorage.setItem(`variations_${projectId}`, JSON.stringify(projectVariations));
+        } catch (error) {
+            console.error('Error saving variations to localStorage', error);
+        }
     }
   }, [projectVariations, projectId, isLoading]);
 

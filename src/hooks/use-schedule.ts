@@ -1,14 +1,8 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import type { ScheduleItem } from '@/lib/types';
 import { format } from 'date-fns';
-
-const mockTasks: ScheduleItem[] = [
-    { id: 'task-1', projectId: 'project-1', name: 'Excavation', startDate: '2024-01-15', finishDate: '2024-02-28', percentageComplete: 100 },
-    { id: 'task-2', projectId: 'project-1', name: 'Foundations', startDate: '2024-03-01', finishDate: '2024-04-15', percentageComplete: 80 },
-    { id: 'task-3', projectId: 'project-1', name: 'Structure', startDate: '2024-04-16', finishDate: '2024-08-30', percentageComplete: 40 },
-];
 
 const isValidDate = (dateString: string) => {
   const date = new Date(dateString);
@@ -19,36 +13,44 @@ const formatDate = (dateString: string) => {
     if (isValidDate(dateString)) {
         return format(new Date(dateString), 'yyyy-MM-dd');
     }
-    // Return a default or handle error if date is invalid
     console.warn(`Invalid date detected: ${dateString}. Using today's date.`);
     return format(new Date(), 'yyyy-MM-dd');
 }
 
 
 export const useSchedule = (projectId: string) => {
-  const [tasks, setTasks] = useState<ScheduleItem[]>(() => {
-    if (typeof window === 'undefined') {
-      return [];
-    }
-    try {
-      const savedItems = localStorage.getItem(`schedule_${projectId}`);
-      if (savedItems) {
-        return JSON.parse(savedItems);
-      }
-      return mockTasks.filter((item) => item.projectId === projectId);
-    } catch (error) {
-      console.error('Error reading schedule from localStorage', error);
-      return mockTasks.filter((item) => item.projectId === projectId);
-    }
-  });
+  const [tasks, setTasks] = useState<ScheduleItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(`schedule_${projectId}`, JSON.stringify(tasks));
-    } catch (error) {
-      console.error('Error saving schedule to localStorage', error);
+    if (typeof window !== 'undefined') {
+      try {
+        const savedItems = localStorage.getItem(`schedule_${projectId}`);
+        if (savedItems) {
+          setTasks(JSON.parse(savedItems));
+        } else {
+          const initialTasks: ScheduleItem[] = [];
+          setTasks(initialTasks);
+          localStorage.setItem(`schedule_${projectId}`, JSON.stringify(initialTasks));
+        }
+      } catch (error) {
+        console.error('Error reading schedule from localStorage', error);
+        setTasks([]);
+      } finally {
+        setIsLoading(false);
+      }
     }
-  }, [tasks, projectId]);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!isLoading) {
+      try {
+        localStorage.setItem(`schedule_${projectId}`, JSON.stringify(tasks));
+      } catch (error) {
+        console.error('Error saving schedule to localStorage', error);
+      }
+    }
+  }, [tasks, projectId, isLoading]);
 
 
   const addTask = (newTask: Omit<ScheduleItem, 'id' | 'projectId' | 'percentageComplete'>) => {
@@ -89,5 +91,5 @@ export const useSchedule = (projectId: string) => {
     setTasks((prev) => prev.filter((task) => task.id !== taskId));
   };
 
-  return { tasks, addTask, addMultipleTasks, updateTask, deleteTask };
+  return { tasks, addTask, addMultipleTasks, updateTask, deleteTask, isLoading };
 };

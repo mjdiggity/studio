@@ -27,7 +27,6 @@ export default function PrintReportPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
   
-  // State for all data required by the report
   const [reportData, setReportData] = useState<{
     project: Project;
     claim: Claim;
@@ -45,13 +44,13 @@ export default function PrintReportPage() {
     if (!projectId || !claimId) return;
 
     try {
-      // Load all data from localStorage
       const savedProjects = JSON.parse(localStorage.getItem('projects') || '[]');
       const project = savedProjects.find((p: Project) => p.id === projectId);
       
       const savedAllClaims = JSON.parse(localStorage.getItem(`claims_${projectId}`) || '[]');
       const claim = savedAllClaims.find((c: Claim) => c.id === claimId);
 
+      // Defensively load data, defaulting to empty arrays if not found
       const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
       const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
       const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
@@ -80,12 +79,12 @@ export default function PrintReportPage() {
 
     try {
         const canvas = await html2canvas(reportRef.current, {
-            scale: 2, // Higher scale for better quality
-            useCORS: true, // This is crucial for external images
+            scale: 2,
+            useCORS: true,
             allowTaint: true,
         });
 
-        const imgData = canvas.toDataURL('image/jpeg', 0.98); // Use JPEG for smaller file size
+        const imgData = canvas.toDataURL('image/jpeg', 0.98);
         const pdf = new jsPDF({
             orientation: 'p',
             unit: 'mm',
@@ -118,23 +117,21 @@ export default function PrintReportPage() {
         }
 
         window.opener?.postMessage('pdf-generation-complete', '*');
-        // A short delay before closing to ensure the save dialog has appeared
         setTimeout(() => window.close(), 500);
 
     } catch (error) {
         console.error("Error generating PDF:", error);
         setStatus(`Error: ${error instanceof Error ? error.message : String(error)}`);
-        setIsGenerating(false); // Stop on error
+        setIsGenerating(false);
     }
   }, [reportData]);
 
 
   useEffect(() => {
     if (!isLoading && reportData) {
-      // Automatically start generation a bit after the page has rendered
       const timer = setTimeout(() => {
           generatePdf();
-      }, 3000); // Increased delay to ensure all assets are loaded
+      }, 3000);
       return () => clearTimeout(timer);
     }
   }, [isLoading, reportData, generatePdf]);
@@ -160,7 +157,6 @@ export default function PrintReportPage() {
 
   return (
     <div>
-      {/* This is the overlay shown to the user */}
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/50 text-white">
         <Loader2 className="mb-4 h-12 w-12 animate-spin" />
         <h1 className="text-xl font-bold">Generating Your Report</h1>
@@ -169,9 +165,6 @@ export default function PrintReportPage() {
             {isGenerating ? 'Please wait...' : 'Retry Generation'}
         </Button>
       </div>
-
-      {/* This is the hidden content that will be screenshotted */}
-      {/* A4 at 96 DPI is 794x1123px */}
       <div className="absolute left-[-9999px] top-0 bg-white" style={{ width: '794px' }}>
         <div ref={reportRef}>
           <ClaimReport {...reportData} />

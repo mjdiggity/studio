@@ -26,32 +26,37 @@ import { EditRfiForm } from '@/components/requests/edit-rfi-form';
 import { AddEotForm } from '@/components/requests/add-eot-form';
 import { EditEotForm } from '@/components/requests/edit-eot-form';
 
-const mockRfis: RequestForInformation[] = [
-    { id: 'rfi-1', projectId: 'project-1', rfiNo: 1, subject: 'Foundation specs', details: '...', dateRequested: '2024-02-01', dateDue: '2024-02-08', answer: 'Answer provided.' },
-    { id: 'rfi-2', projectId: 'project-1', rfiNo: 2, subject: 'Window material', details: '...', dateRequested: '2024-03-15', dateDue: '2024-03-22' },
-];
-
-const mockEots: ExtensionOfTime[] = [
-    { id: 'eot-1', projectId: 'project-1', eotNo: 1, reason: 'Weather delay', daysRequested: 5, dateRequested: '2024-03-01', status: 'Pending', daysApproved: 0 },
-    { id: 'eot-2', projectId: 'project-2', eotNo: 1, reason: 'Client-side changes', daysRequested: 10, dateRequested: '2024-01-20', status: 'Approved', daysApproved: 10 },
-];
-
 function RfiTab({ projectId }: { projectId: string }) {
   const [projectRfis, setProjectRfis] = useState<RequestForInformation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const savedRfisRaw = localStorage.getItem(`rfis_${projectId}`);
-    const allRfis = savedRfisRaw
-      ? JSON.parse(savedRfisRaw)
-      : mockRfis.filter(r => r.projectId === projectId);
-    setProjectRfis(allRfis);
-    setIsLoading(false);
+    if (typeof window !== 'undefined') {
+      try {
+        const savedRfisRaw = localStorage.getItem(`rfis_${projectId}`);
+        if (savedRfisRaw) {
+          setProjectRfis(JSON.parse(savedRfisRaw));
+        } else {
+            const initialRfis: RequestForInformation[] = [];
+            setProjectRfis(initialRfis);
+            localStorage.setItem(`rfis_${projectId}`, JSON.stringify(initialRfis));
+        }
+      } catch (error) {
+        console.error('Error reading RFIs from localStorage', error);
+        setProjectRfis([]);
+      } finally {
+        setIsLoading(false);
+      }
+    }
   }, [projectId]);
 
   useEffect(() => {
     if (!isLoading) {
-        localStorage.setItem(`rfis_${projectId}`, JSON.stringify(projectRfis));
+        try {
+            localStorage.setItem(`rfis_${projectId}`, JSON.stringify(projectRfis));
+        } catch (error) {
+            console.error('Error saving RFIs to localStorage', error);
+        }
     }
   }, [projectRfis, projectId, isLoading]);
   
@@ -138,17 +143,32 @@ function EotTab({ projectId }: { projectId: string }) {
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        const savedEotsRaw = localStorage.getItem(`eots_${projectId}`);
-        const allEots = savedEotsRaw
-          ? JSON.parse(savedEotsRaw)
-          : mockEots.filter(e => e.projectId === projectId);
-        setProjectEots(allEots);
-        setIsLoading(false);
+      if (typeof window !== 'undefined') {
+        try {
+            const savedEotsRaw = localStorage.getItem(`eots_${projectId}`);
+            if (savedEotsRaw) {
+              setProjectEots(JSON.parse(savedEotsRaw));
+            } else {
+              const initialEots: ExtensionOfTime[] = [];
+              setProjectEots(initialEots);
+              localStorage.setItem(`eots_${projectId}`, JSON.stringify(initialEots));
+            }
+        } catch (error) {
+            console.error('Error reading EOTs from localStorage', error);
+            setProjectEots([]);
+        } finally {
+            setIsLoading(false);
+        }
+      }
     }, [projectId]);
 
     useEffect(() => {
       if (!isLoading) {
-          localStorage.setItem(`eots_${projectId}`, JSON.stringify(projectEots));
+          try {
+            localStorage.setItem(`eots_${projectId}`, JSON.stringify(projectEots));
+          } catch(e) {
+            console.error('Error saving EOTs to localStorage', e);
+          }
       }
     }, [projectEots, projectId, isLoading]);
 
