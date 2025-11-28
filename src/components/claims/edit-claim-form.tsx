@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import type { Claim, SovItem, ClaimItem, Project, Variation } from '@/lib/types';
 import { useSov } from '@/hooks/use-sov';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { format, isValid } from 'date-fns';
+import { Label } from '../ui/label';
+import { Upload } from 'lucide-react';
+import Image from 'next/image';
 
 interface EditClaimFormProps {
   claim: Claim;
@@ -145,6 +149,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   const { toast } = useToast();
   const router = useRouter();
   const [allClaims, setAllClaims] = useState<Claim[]>([]);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   
   useEffect(() => {
     if(project.id) {
@@ -234,6 +239,17 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
       )
     );
  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setClaim(prev => ({ ...prev, photoUrl: reader.result as string }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
 
  const processedItems = useMemo(() => {
@@ -343,7 +359,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
       {itemsToRender.length > 0 && (
         <TableRow className="bg-muted/30 font-semibold">
           <TableCell>Sub-total</TableCell>
-          <TableCell className="text-right">{formatCurrency(subtotal)}</TableCell>
+          <TableCell className="text-right">{formatCurrency(subtotal)}</TableCell>          
           <TableCell colSpan={6}></TableCell>
         </TableRow>
       )}
@@ -362,7 +378,34 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
         <CardTitle>Edit Claim {formatClaimNo(claim.claimNo)}</CardTitle>
       </CardHeader>
       <CardContent>
-        <ContractSummary project={project} variations={variations} claim={claim} totals={totals} allClaims={allClaims} processedItems={processedItems} sovItems={sovItems} approvedVariationsAsSov={approvedVariationsAsSov} />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <ContractSummary project={project} variations={variations} claim={claim} totals={totals} allClaims={allClaims} processedItems={processedItems} sovItems={sovItems} approvedVariationsAsSov={approvedVariationsAsSov} />
+            <div className='flex flex-col gap-2'>
+                <Label>Progress Photo</Label>
+                <div className='relative aspect-video w-full bg-muted rounded-md border border-dashed flex items-center justify-center'>
+                    {claim.photoUrl ? (
+                         <Image src={claim.photoUrl} alt="Progress photo" layout="fill" className="object-cover rounded-md" />
+                    ) : (
+                        <div className='text-center text-muted-foreground'>
+                            <p>No photo uploaded</p>
+                        </div>
+                    )}
+                </div>
+                {isDraft && (
+                    <Button variant="outline" onClick={() => photoInputRef.current?.click()}>
+                        <Upload className='mr-2 h-4 w-4' />
+                        Upload Photo
+                    </Button>
+                )}
+                 <Input 
+                    type="file" 
+                    ref={photoInputRef} 
+                    className="hidden" 
+                    accept="image/*"
+                    onChange={handlePhotoUpload} 
+                />
+            </div>
+        </div>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -419,5 +462,3 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
     </Card>
   );
 }
-
-    

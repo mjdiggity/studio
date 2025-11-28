@@ -32,6 +32,7 @@ export interface Claim {
   status: 'Draft' | 'Approved';
   claimItems: ClaimItem[];
   retentionPercentage: number;
+  photoUrl?: string;
 }
 
 export interface SovItem {

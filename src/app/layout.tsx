@@ -12,7 +12,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
-  const isPrintRoute = pathname.includes('/print');
+  const isPrintRoute = pathname.includes('/print/');
   const isAuthRoute = pathname === '/login' || pathname === '/signup';
   const showAppLayout = !isPrintRoute && !isAuthRoute;
 
@@ -31,9 +31,15 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body antialiased">
-        <FirebaseClientProvider>
-          {showAppLayout ? <AppLayout>{children}</AppLayout> : children}
-          <Toaster />
+         <FirebaseClientProvider>
+            {isPrintRoute ? (
+              children
+            ) : showAppLayout ? (
+              <AppLayout>{children}</AppLayout>
+            ) : (
+              children
+            )}
+            <Toaster />
         </FirebaseClientProvider>
       </body>
     </html>

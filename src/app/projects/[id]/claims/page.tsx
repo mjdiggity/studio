@@ -96,56 +96,9 @@ export default function ProjectClaimsPage() {
   
   const handleGeneratePdf = useCallback((claim: Claim) => {
     if (!project) return;
-  
-    const printWindow = window.open(`/projects/${project.id}/print/${claim.id}`, '_blank');
-    if (!printWindow) {
-      alert('Please allow popups to generate the report.');
-      return;
-    }
-  
-    const messageHandler = (event: MessageEvent) => {
-      // Ensure the message is from the popup we opened and is the correct type
-      if (event.source !== printWindow || event.data.type !== 'REQUEST_REPORT_DATA') {
-        return;
-      }
-  
-      // The popup is ready, so we gather and send the data
-      try {
-        const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
-        const variations = JSON.parse(localStorage.getItem(`variations_${project.id}`) || '[]');
-        const rfis = JSON.parse(localStorage.getItem(`rfis_${project.id}`) || '[]');
-        const eots = JSON.parse(localStorage.getItem(`eots_${project.id}`) || '[]');
-        const schedule = JSON.parse(localStorage.getItem(`schedule_${project.id}`) || '[]');
-        const sovItems = JSON.parse(localStorage.getItem(`sov_${project.id}`) || '[]');
-        const allClaims = JSON.parse(localStorage.getItem(`claims_${project.id}`) || '[]');
-  
-        const reportData = {
-          project,
-          claim,
-          companySettings,
-          variations,
-          rfis,
-          eots,
-          schedule,
-          sovItems,
-          allClaims
-        };
-  
-        printWindow.postMessage({ type: 'SEND_REPORT_DATA', data: reportData }, '*');
-      } catch (error) {
-        console.error("Failed to prepare or send report data:", error);
-        printWindow.close();
-        alert("An error occurred while preparing the report data.");
-      } finally {
-        // Clean up the listener after we've sent the data
-        window.removeEventListener('message', messageHandler);
-      }
-    };
-  
-    // Listen for the 'ready' message from the popup
-    window.addEventListener('message', messageHandler);
-  
-  }, [project]);
+    // Navigate to the print page instead of opening a popup
+    router.push(`/projects/${project.id}/print/${claim.id}`);
+  }, [project, router]);
 
   if (isClaimsLoading || isDataLoading) {
     return <div>Loading claims...</div>;

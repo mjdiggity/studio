@@ -2,9 +2,10 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { useParams, notFound, useRouter } from 'next/navigation';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { Loader2, Download } from 'lucide-react';
+import { Loader2, Download, ArrowLeft } from 'lucide-react';
 import { ClaimReport } from '@/components/reports/claim-report';
 import { Button } from '@/components/ui/button';
 import type {
@@ -32,30 +33,55 @@ type ReportData = {
 export default function PrintReportPage() {
   const reportRef = useRef<HTMLDivElement>(null);
   const [reportData, setReportData] = useState<ReportData | null>(null);
-  const [status, setStatus] = useState('Waiting for report data...');
+  const [status, setStatus] = useState('Loading report data...');
   const [isGenerating, setIsGenerating] = useState(false);
+  const params = useParams();
+  const router = useRouter();
+  const projectId = params.id as string;
+  const claimId = params.claimId as string;
 
   useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      // Ensure the message is what we expect and from the parent window
-      if (event.source !== window.opener || event.data.type !== 'SEND_REPORT_DATA') {
+    if (!projectId || !claimId) return;
+
+    try {
+      const projectJSON = localStorage.getItem('projects');
+      const allProjects: Project[] = projectJSON ? JSON.parse(projectJSON) : [];
+      const project = allProjects.find(p => p.id === projectId);
+
+      const claimsJSON = localStorage.getItem(`claims_${projectId}`);
+      const allClaims: Claim[] = claimsJSON ? JSON.parse(claimsJSON) : [];
+      const claim = allClaims.find(c => c.id === claimId);
+
+      if (!project || !claim) {
+        setStatus('Error: Project or Claim not found in localStorage.');
+        console.error('Project or Claim not found in localStorage.', { projectId, claimId });
         return;
       }
-      setReportData(event.data.data);
+
+      const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
+      const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
+      const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
+      const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]');
+      const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
+      const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
+
+      setReportData({
+        project,
+        claim,
+        companySettings,
+        variations,
+        rfis,
+        eots,
+        schedule,
+        sovItems,
+        allClaims
+      });
       setStatus('Previewing Report');
-    };
-
-    window.addEventListener('message', handleMessage);
-
-    // When the component mounts, send a message to the opener window to request data
-    if(window.opener) {
-        window.opener.postMessage({ type: 'REQUEST_REPORT_DATA' }, '*');
+    } catch (error) {
+        setStatus('Error loading data from localStorage.');
+        console.error("Error loading data from localStorage:", error);
     }
-
-    return () => {
-      window.removeEventListener('message', handleMessage);
-    };
-  }, []);
+  }, [projectId, claimId]);
 
   const generatePdf = useCallback(async () => {
     if (!reportRef.current || !reportData) {
@@ -106,17 +132,14 @@ export default function PrintReportPage() {
       );
       
       setStatus('Download Complete');
-      setIsGenerating(false);
       
-      // Close the window after a short delay
-      setTimeout(() => window.close(), 1000);
-
     } catch (error) {
       console.error('Error generating PDF:', error);
       setStatus(
         `Error: ${error instanceof Error ? error.message : String(error)}`
       );
-      setIsGenerating(false);
+    } finally {
+        setIsGenerating(false);
     }
   }, [reportData]);
 
@@ -133,6 +156,10 @@ export default function PrintReportPage() {
   return (
     <div className="bg-gray-100">
       <header className="sticky top-0 z-50 flex h-16 items-center justify-between bg-white px-4 shadow-md print:hidden">
+        <Button variant="outline" onClick={() => router.back()}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Claims
+        </Button>
         <h1 className="text-lg font-semibold">{status}</h1>
         <Button onClick={generatePdf} disabled={isGenerating}>
           {isGenerating ? (
