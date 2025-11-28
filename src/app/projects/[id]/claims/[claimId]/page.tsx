@@ -15,46 +15,51 @@ export default function ClaimDetailsPage() {
     
     const [project, setProject] = useState<Project | null>(null);
     const [variations, setVariations] = useState<Variation[]>([]);
-    const [isDataLoading, setIsDataLoading] = useState(true);
     const [claim, setClaim] = useState<Claim | undefined>(undefined);
+    const [isDataLoading, setIsDataLoading] = useState(true);
 
     useEffect(() => {
-        // This effect will run when the component mounts and when dependencies change.
-        console.log(`[EditPage] useEffect running. Looking for claimId: ${claimId}`);
+        let isMounted = true;
 
-        // Directly load from localStorage for project and variations.
-        const savedProjectsRaw = localStorage.getItem('projects');
-        console.log('[EditPage] Raw projects from localStorage:', savedProjectsRaw);
-        const allLocalProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
-        const foundProject = allLocalProjects.find((p: Project) => p.id === projectId);
-        setProject(foundProject || null);
+        const loadData = () => {
+            // Load project and variations directly from localStorage
+            try {
+                const savedProjectsRaw = localStorage.getItem('projects');
+                const allLocalProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
+                const foundProject = allLocalProjects.find((p: Project) => p.id === projectId);
+                if (isMounted) setProject(foundProject || null);
 
-        const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
-        setVariations(savedVariationsRaw ? JSON.parse(savedVariationsRaw) : []);
+                const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
+                if (isMounted) setVariations(savedVariationsRaw ? JSON.parse(savedVariationsRaw) : []);
+            } catch (e) {
+                console.error("Error loading project/variation data from localStorage", e);
+            }
+        };
+
+        loadData();
         
-        // Use the state from the hook once it's no longer loading.
         if (!isClaimsLoading) {
-            console.log('[EditPage] Claims from useClaims hook:', claims);
             const foundClaim = claims.find((c: Claim) => c.id === claimId);
-            console.log('[EditPage] Result of find:', foundClaim);
-            setClaim(foundClaim);
-        }
-        
-        // Combined loading state
-        if (project !== null && !isClaimsLoading) {
-             setIsDataLoading(false);
+            if (isMounted) {
+                setClaim(foundClaim);
+                // Mark loading as complete only after we have attempted to find the claim
+                setIsDataLoading(false);
+            }
         }
 
-    }, [projectId, claimId, isClaimsLoading, claims, project]);
+        return () => { isMounted = false };
+
+    }, [projectId, claimId, isClaimsLoading, claims]);
 
     const handleSaveClaim = (updatedClaim: Claim) => {
         updateClaim(updatedClaim.id, updatedClaim);
     };
 
-    if (isDataLoading) {
+    if (isDataLoading || isClaimsLoading) {
         return <div>Loading claim details...</div>;
     }
-
+    
+    // After loading, if claim or project is not found, then show 404.
     if (!claim || !project) {
         notFound();
     }

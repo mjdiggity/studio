@@ -35,26 +35,47 @@ export default function DashboardPage() {
   const [uploadingProjectId, setUploadingProjectId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isLoading && projects) {
-      const claims: Claim[] = [];
-      const variations: Variation[] = [];
-      projects.forEach((p) => {
-        try {
-          const savedClaims = localStorage.getItem(`claims_${p.id}`);
-          if (savedClaims) {
-            claims.push(...JSON.parse(savedClaims));
+    if (typeof window === 'undefined') return;
+
+    // A function to load all associated data for projects
+    const loadAssociatedData = () => {
+      if (!isLoading && projects) {
+        const claims: Claim[] = [];
+        const variations: Variation[] = [];
+        projects.forEach((p) => {
+          try {
+            const savedClaims = localStorage.getItem(`claims_${p.id}`);
+            if (savedClaims) {
+              claims.push(...JSON.parse(savedClaims));
+            }
+            const savedVariations = localStorage.getItem(`variations_${p.id}`);
+            if (savedVariations) {
+              variations.push(...JSON.parse(savedVariations));
+            }
+          } catch (e) {
+            console.error(`Failed to parse data for project ${p.id}`, e);
           }
-          const savedVariations = localStorage.getItem(`variations_${p.id}`);
-          if (savedVariations) {
-            variations.push(...JSON.parse(savedVariations));
-          }
-        } catch (e) {
-          console.error(`Failed to parse data for project ${p.id}`, e);
+        });
+        setAllClaims(claims);
+        setAllVariations(variations);
+      }
+    };
+    
+    loadAssociatedData();
+
+    // Listen for storage events to reload data when it changes in other tabs
+    const handleStorageChange = (e: StorageEvent) => {
+        if (e.key?.startsWith('claims_') || e.key?.startsWith('variations_')) {
+            loadAssociatedData();
         }
-      });
-      setAllClaims(claims);
-      setAllVariations(variations);
-    }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+        window.removeEventListener('storage', handleStorageChange);
+    };
+
   }, [projects, isLoading]);
 
   const { totalClaimed, totalRevisedValue, overallPercentage } =

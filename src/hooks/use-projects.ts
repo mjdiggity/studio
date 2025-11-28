@@ -40,77 +40,97 @@ const mockProjectsData: Project[] = [
   },
 ];
 
-const listeners: Set<(data: Project[]) => void> = new Set();
-let memoryState: Project[] = [];
+// Centralized state management to ensure cross-tab synchronization
+const createSyncedStore = <T,>(key: string, mockData: T[]) => {
+  const listeners: Set<(data: T[]) => void> = new Set();
+  let memoryState: T[] = [];
 
-// Function to update local storage and notify listeners
-const updateStateAndNotify = (newState: Project[]) => {
-  memoryState = newState;
-  try {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('projects', JSON.stringify(newState));
-      window.dispatchEvent(new Event('storage')); // Manually trigger storage event for the current tab
+  const updateStateAndNotify = (newState: T[]) => {
+    memoryState = newState;
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(key, JSON.stringify(newState));
+        // This event notifies other tabs/windows.
+        window.dispatchEvent(new StorageEvent('storage', { key }));
+      }
+    } catch (e) {
+      console.error(`Failed to save ${key} to localStorage:`, e);
     }
-  } catch (e) {
-    console.error('Failed to save projects to localStorage:', e);
-  }
-  listeners.forEach((listener) => listener(newState));
+    // Notify listeners in the current tab.
+    listeners.forEach((listener) => listener(newState));
+  };
+  
+  const initialize = () => {
+     try {
+      if (typeof window !== 'undefined') {
+        const savedData = window.localStorage.getItem(key);
+        if (savedData) {
+          memoryState = JSON.parse(savedData);
+        } else {
+          memoryState = mockData;
+          window.localStorage.setItem(key, JSON.stringify(mockData));
+        }
+      }
+    } catch (e) {
+      console.error(`Failed to initialize ${key} from localStorage:`, e);
+      memoryState = mockData; // Fallback
+    }
+  };
+
+  initialize();
+
+  const useStore = () => {
+    const [state, setState] = useState<T[]>(memoryState);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        // Set initial state and mark loading as false
+        setState(memoryState);
+        setIsLoading(false);
+        
+        const callback = (data: T[]) => {
+            setState(data);
+        };
+
+        listeners.add(callback);
+
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === key) {
+                try {
+                    const savedData = window.localStorage.getItem(key);
+                    if (savedData) {
+                        const newState = JSON.parse(savedData);
+                        memoryState = newState;
+                        callback(newState);
+                    }
+                } catch (err) {
+                    console.error(`Error parsing ${key} from storage event:`, err);
+                }
+            }
+        };
+
+        window.addEventListener('storage', handleStorageChange);
+        
+        return () => {
+            listeners.delete(callback);
+            window.removeEventListener('storage', handleStorageChange);
+        };
+    }, []);
+
+    const updateAll = (newState: T[]) => {
+      updateStateAndNotify(newState);
+    }
+
+    return { state, updateAll, isLoading };
+  };
+
+  return { useStore, updateStateAndNotify, getState: () => memoryState };
 };
 
+const projectStore = createSyncedStore<Project>('projects', mockProjectsData);
 
 export const useProjects = () => {
-  const [projects, setProjects] = useState<Project[]>(memoryState);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // Initialize state from localStorage
-  useEffect(() => {
-    try {
-      const savedProjects = window.localStorage.getItem('projects');
-      if (savedProjects) {
-        memoryState = JSON.parse(savedProjects);
-      } else {
-        memoryState = mockProjectsData;
-        window.localStorage.setItem('projects', JSON.stringify(mockProjectsData));
-      }
-      setProjects(memoryState);
-    } catch (e) {
-      console.error('Failed to initialize projects from localStorage:', e);
-      setProjects(mockProjectsData); // Fallback
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const callback = (data: Project[]) => {
-      setProjects(data);
-    };
-
-    listeners.add(callback);
-
-    // Also listen for storage events from other tabs
-    const handleStorageChange = (e: StorageEvent) => {
-        if (e.key === 'projects' || (e.type === 'storage' && !e.key)) { // Second condition for manual dispatch
-            try {
-                const savedProjects = window.localStorage.getItem('projects');
-                if (savedProjects) {
-                    const newState = JSON.parse(savedProjects);
-                    memoryState = newState;
-                    callback(newState);
-                }
-            } catch (err) {
-                 console.error('Error parsing projects from storage event:', err);
-            }
-        }
-    };
-    
-    window.addEventListener('storage', handleStorageChange);
-    
-    return () => {
-      listeners.delete(callback);
-      window.removeEventListener('storage', handleStorageChange);
-    };
-  }, []);
+  const { state, updateAll, isLoading } = projectStore.useStore();
 
   const addProject = useCallback((newProjectData: Omit<Project, 'id' | 'companyId' | 'logoUrl'>) => {
     const newProject: Project = {
@@ -119,15 +139,17 @@ export const useProjects = () => {
       companyId: 'mock-company',
       logoUrl: `https://picsum.photos/seed/${Date.now()}/600/400`,
     };
-    updateStateAndNotify([newProject, ...memoryState]);
-  }, []);
+    const currentState = projectStore.getState();
+    updateAll([newProject, ...currentState]);
+  }, [updateAll]);
 
   const updateProject = useCallback((updatedProject: Project) => {
-    const newProjects = memoryState.map(p =>
+    const currentState = projectStore.getState();
+    const newProjects = currentState.map(p =>
       p.id === updatedProject.id ? updatedProject : p
     );
-    updateStateAndNotify(newProjects);
-  }, []);
+    updateAll(newProjects);
+  }, [updateAll]);
 
-  return { projects, addProject, updateProject, isLoading };
+  return { projects: state, addProject, updateProject, isLoading };
 };
