@@ -39,7 +39,9 @@ const formatDate = (dateString: string | undefined) => {
     if (!dateString) return '';
     try {
         const date = new Date(dateString);
-        return date.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
+        // Add time zone offset to prevent off-by-one day errors
+        const utcDate = new Date(date.getTime() + date.getTimezoneOffset() * 60000);
+        return utcDate.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
     } catch {
         return '';
     }
@@ -73,7 +75,7 @@ const ReportHeader: React.FC<{ settings: CompanySettings, claim: Claim }> = ({ s
 
 const ReportSection: React.FC<{ title: string; children: React.ReactNode; className?: string }> = ({ title, children, className }) => (
   <div className={`m-4 p-4 bg-gray-50 rounded-xl border border-gray-200 ${className}`}>
-    <h3 className="text-center font-semibold text-white bg-blue-900/80 rounded-lg py-1 mb-3 text-sm">
+    <h3 className="text-center font-semibold text-white bg-[#F58220] rounded-lg py-1 mb-3 text-sm">
       {title}
     </h3>
     {children}
@@ -88,7 +90,7 @@ const DetailGrid: React.FC<{ label: string, value: string | undefined }> = ({ la
 );
 
 const FinancialSummaryRow: React.FC<{label: string; value: number | undefined; isBold?: boolean, isTotal?: boolean }> = ({ label, value, isBold, isTotal }) => (
-    <div className={`flex justify-between text-sm py-1 px-2 my-0.5 rounded-md ${isTotal ? 'bg-blue-900/80 text-white' : 'bg-gray-200'} ${isBold ? 'font-bold' : ''}`}>
+    <div className={`flex justify-between text-sm py-1 px-2 my-0.5 rounded-md ${isTotal ? 'bg-[#F58220] text-white' : 'bg-gray-200'} ${isBold ? 'font-bold' : ''}`}>
         <span>{label}</span>
         <span>{formatCurrency(value)}</span>
     </div>
@@ -121,6 +123,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
   }, [sovItems, approvedVariations]);
 
   const progressBreakdown = useMemo(() => {
+    if (!claim || !claim.claimItems) return [];
     return allClaimableItems.map((item, index) => {
         const currentClaimItem = claim.claimItems?.find(ci => ci.id === item.id);
         const prevClaimedValue = previousClaims
@@ -147,11 +150,22 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
     });
   }, [allClaimableItems, claim, previousClaims]);
 
-  const grossWorkCompleted = useMemo(() => progressBreakdown.reduce((sum, item) => sum + item.totalCompleted, 0), [progressBreakdown]);
-  const lessPreviouslyCertified = useMemo(() => previousClaims.flatMap(c => c.claimItems || []).reduce((sum, ci) => sum + ci.thisPeriod, 0), [previousClaims]);
+  const grossWorkCompleted = useMemo(() => (claim.claimItems || []).reduce((sum, item) => sum + item.totalCompleted, 0), [claim.claimItems]);
+  const lessPreviouslyCertified = useMemo(() => previousClaims.flatMap(c => c.claimItems || []).reduce((sum, ci) => sum + ci.totalCompleted, 0), [previousClaims]);
+
+  //This is wrong, lessPreviouslyCertified should just be the sum of `thisPeriod` of previous claims.
+   const correctPreviouslyCertified = useMemo(() => previousClaims.flatMap(c => c.claimItems || []).reduce((sum, ci) => sum + ci.thisPeriod, 0), [previousClaims]);
+   const valueOfWorkThisPeriod = grossWorkCompleted - correctPreviouslyCertified;
+
+
+  const retentionOnGross = grossWorkCompleted * (claim.retentionPercentage / 100);
+  const retentionOnPrevious = correctPreviouslyCertified * (claim.retentionPercentage / 100);
+  const retentionThisClaim = valueOfWorkThisPeriod * (claim.retentionPercentage / 100);
+
+  const netWorkCompleted = grossWorkCompleted - retentionOnGross;
+  const netPreviouslyCertified = correctPreviouslyCertified - retentionOnPrevious;
   
-  const retentionAmount = useMemo(() => grossWorkCompleted * (claim.retentionPercentage / 100), [grossWorkCompleted, claim.retentionPercentage]);
-  const totalAmountClaimedExGst = grossWorkCompleted - retentionAmount - lessPreviouslyCertified;
+  const totalAmountClaimedExGst = netWorkCompleted - netPreviouslyCertified;
   const gstAmount = totalAmountClaimedExGst * 0.10; // Assuming 10% GST
   const totalPayable = totalAmountClaimedExGst + gstAmount;
   
@@ -188,10 +202,10 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
             <ReportSection title="CONTRACT FINANCIAL SUMMARY">
                  <FinancialSummaryRow label="Original Contract Sum" value={project.contractTotal} />
                  <FinancialSummaryRow label="(+) Approved Variations (Annex A)" value={approvedVariationsTotal} />
-                 <FinancialSummaryRow label="(+) REVISED CONTRACT SUM" value={revisedContractSum} isBold />
+                 <FinancialSummaryRow label="(=) REVISED CONTRACT SUM" value={revisedContractSum} isBold />
                  <FinancialSummaryRow label="Gross Value of Work Completed" value={grossWorkCompleted} />
-                 <FinancialSummaryRow label={`(-) Less Retention (${claim.retentionPercentage}%)`} value={-retentionAmount} />
-                 <FinancialSummaryRow label="(-) Less Previously Certified" value={-lessPreviouslyCertified} />
+                 <FinancialSummaryRow label={`(-) Less Retention (${claim.retentionPercentage}%)`} value={-retentionOnGross} />
+                 <FinancialSummaryRow label="(-) Less Previously Certified" value={-correctPreviouslyCertified} />
                  <FinancialSummaryRow label="TOTAL AMOUNT CLAIMED (Excl. GST)" value={totalAmountClaimedExGst} isBold />
                  <FinancialSummaryRow label="(+) GST (10%)" value={gstAmount} />
                  <FinancialSummaryRow label="TOTAL PAYABLE THIS CLAIM (Incl. GST)" value={totalPayable} isTotal />
@@ -218,7 +232,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
       
       {/* --- PAGE 2 --- */}
       <div className="min-h-[1123px] flex flex-col p-10">
-        <p className="font-bold text-sm">APEX BUILDERS - CLAIM NO. {String(claim.claimNo).padStart(2, '0')} - PAGE 2</p>
+        <p className="font-bold text-sm">CLAIM NO. {String(claim.claimNo).padStart(2, '0')} - PAGE 2</p>
 
         <ReportSection title="PROGRESS BREAKDOWN (SCHEDULE OF VALUES)" className="mt-4">
           <table className="w-full text-xs">
@@ -270,7 +284,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
             </ReportSection>
              <ReportSection title="ANNEX B. RFI REGISTER">
                  <table className="w-full text-xs">
-                     <thead><tr className="border-b"><th className="p-1 text-left">Item</th><th className="p-1 text-left">Name</th><th className="p-1 text-right">Value</th></tr></thead>
+                     <thead><tr className="border-b"><th className="p-1 text-left">Item</th><th className="p-1 text-left">Name</th><th className="p-1 text-right">Status</th></tr></thead>
                      <tbody>
                          {rfis.map(r => (
                              <tr key={r.id}><td className="p-1">{`RFI-${String(r.rfiNo).padStart(2,'0')}`}</td><td className="p-1">{r.subject}</td><td className={`p-1 text-right font-semibold ${r.answer ? 'text-green-600' : 'text-red-600'}`}>{r.answer ? 'Closed' : 'OPEN'}</td></tr>
@@ -290,6 +304,7 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
             </ReportSection>
              <ReportSection title="ANNEX D. UPDATED SCHEDULE">
                  <div className='h-48'>
+                    {/* We pass dummy functions as this is a read-only view */}
                     <GanttChart tasks={schedule} projectStartDate={project.startDate} projectFinishDate={project.finishDate} deleteTask={()=>{}} updateTask={()=>{}} />
                  </div>
             </ReportSection>
@@ -298,5 +313,3 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
     </div>
   );
 };
-
-    

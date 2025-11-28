@@ -5,12 +5,6 @@ import type { Claim, Project, Variation } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
 
-const mockProjects: Project[] = [
-  { id: 'project-1', name: 'Downtown Tower', client: 'Acme Corporation', startDate: '2024-01-15', finishDate: '2025-06-30', contractTotal: 50000000, companyId: 'mock-company' },
-  { id: 'project-2', name: 'Suburban Mall', client: 'Global Retail Inc.', startDate: '2023-08-01', finishDate: '2024-12-20', contractTotal: 75000000, companyId: 'mock-company' },
-  { id: 'project-3', name: 'Coastal Bridge', client: 'City Infrastructure', startDate: '2022-03-10', finishDate: '2024-09-01', contractTotal: 120000000, companyId: 'mock-company' },
-];
-
 export default function ClaimDetailsPage() {
     const params = useParams();
     const claimId = params.claimId as string;
@@ -31,7 +25,7 @@ export default function ClaimDetailsPage() {
 
         // Fetch project from localStorage as well for consistency
         const savedProjectsRaw = localStorage.getItem('projects');
-        const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : mockProjects;
+        const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
         const foundProject = allProjects.find((p: Project) => p.id === projectId);
         setProject(foundProject || null);
         
