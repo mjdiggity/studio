@@ -16,7 +16,6 @@ import type {
   ScheduleItem,
   SovItem,
 } from '@/lib/types';
-import { useParams, useSearchParams } from 'next/navigation';
 
 type ReportData = {
   project: Project;
@@ -35,71 +34,31 @@ export default function PrintReportPage() {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [status, setStatus] = useState('Initializing report...');
   const [isGenerating, setIsGenerating] = useState(false);
-  const params = useParams();
-  const searchParams = useSearchParams();
-
-  const projectId = params.id as string;
-  const claimId = searchParams.get('claimId');
 
   useEffect(() => {
-    if (!projectId || !claimId) {
-      setStatus('Error: Missing project or claim ID.');
-      return;
-    }
-
-    const tryLoadData = (attempt = 1) => {
-      try {
-        const projectsRaw = localStorage.getItem('projects');
-        const allClaimsRaw = localStorage.getItem(`claims_${projectId}`);
-
-        if (!projectsRaw || !allClaimsRaw) {
-          throw new Error('Primary project or claim data not found in storage.');
-        }
-
-        const allProjects = JSON.parse(projectsRaw);
-        const allClaims = JSON.parse(allClaimsRaw);
-
-        const project = allProjects.find((p: Project) => p.id === projectId);
-        const claim = allClaims.find((c: Claim) => c.id === claimId);
-
-        if (!project || !claim) {
-          throw new Error('Could not find specific project or claim in data.');
-        }
-        
-        // Load all other optional data, defaulting to empty arrays
-        const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
-        const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
-        const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
-        const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]' );
-        const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
-        const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
-
-        setReportData({
-          project,
-          claim,
-          companySettings,
-          variations,
-          rfis,
-          eots,
-          schedule,
-          sovItems,
-          allClaims
-        });
-        setStatus('Previewing Report');
-        localStorage.removeItem('awaitingPrint'); // Clean up the flag
-      } catch (error) {
-        console.error(`Attempt ${attempt}:`, error);
-        if (attempt < 20) { // Retry up to 20 times (2 seconds)
-          setTimeout(() => tryLoadData(attempt + 1), 100);
-        } else {
-          setStatus(error instanceof Error ? error.message : 'Could not load data for the report.');
-           localStorage.removeItem('awaitingPrint');
-        }
+    // This effect runs once on component mount to get data from the URL fragment
+    try {
+      const hash = window.location.hash;
+      if (!hash.startsWith('#data=')) {
+        throw new Error('No data found in URL fragment.');
       }
-    };
+      
+      const encodedData = hash.substring('#data='.length);
+      const dataString = atob(encodedData); // Decode Base64
+      const data = JSON.parse(dataString);
+      
+      if (!data.project || !data.claim) {
+          throw new Error('Decoded data is missing essential properties.');
+      }
 
-    tryLoadData();
-  }, [projectId, claimId]);
+      setReportData(data);
+      setStatus('Previewing Report');
+    } catch (error) {
+      console.error('Error loading data from URL fragment:', error);
+      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+      setStatus(`Error: ${errorMessage}`);
+    }
+  }, []);
 
   const generatePdf = useCallback(async () => {
     if (!reportRef.current || !reportData) {
@@ -151,6 +110,9 @@ export default function PrintReportPage() {
       
       setStatus('Download Complete');
       setIsGenerating(false);
+      
+      // Close the window after a short delay
+      setTimeout(() => window.close(), 1000);
 
     } catch (error) {
       console.error('Error generating PDF:', error);

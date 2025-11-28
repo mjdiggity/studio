@@ -94,18 +94,48 @@ export default function ProjectClaimsPage() {
     return acc + totalClaimedInThisClaim;
   }, 0);
   
-  const handleGeneratePdf = useCallback((claim: Claim) => {
-    if (!project) return;
-    
-    // Set a flag in localStorage to indicate which claim is being printed.
-    // The print window can use this to know when the data is ready.
-    localStorage.setItem('awaitingPrint', claim.id);
-    
-    const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
-    if (!printWindow) {
-        alert('Please allow popups to generate the report.');
-    }
-  }, [project]);
+    const handleGeneratePdf = useCallback((claim: Claim) => {
+        if (!project) return;
+
+        try {
+            // 1. Gather all necessary data from localStorage
+            const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
+            const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
+            const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
+            const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]');
+            const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
+            const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
+            const allClaims = JSON.parse(localStorage.getItem(`claims_${projectId}`) || '[]');
+
+            const reportData = {
+                project,
+                claim,
+                companySettings,
+                variations,
+                rfis,
+                eots,
+                schedule,
+                sovItems,
+                allClaims
+            };
+
+            // 2. Serialize and encode the data
+            const dataString = JSON.stringify(reportData);
+            const encodedData = btoa(dataString);
+
+            // 3. Construct the URL with the data in the hash
+            const url = `/projects/${project.id}/print#data=${encodedData}`;
+
+            // 4. Open the new window
+            const printWindow = window.open(url, '_blank');
+            if (!printWindow) {
+                alert('Please allow popups to generate the report.');
+            }
+        } catch (error) {
+            console.error("Failed to prepare data for PDF generation:", error);
+            alert("An error occurred while preparing the report data.");
+        }
+    }, [project, projectId]);
 
   if (isClaimsLoading || isDataLoading) {
     return <div>Loading claims...</div>;
