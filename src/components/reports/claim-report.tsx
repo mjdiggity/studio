@@ -54,7 +54,7 @@ const ReportHeader: React.FC<{ settings: CompanySettings, claim: Claim }> = ({ s
       <div className="flex items-center gap-4">
         {settings.logoPreview && (
           <div className="relative h-16 w-32">
-            <Image src={settings.logoPreview} alt="Company Logo" layout="fill" objectFit="contain" />
+            <img src={settings.logoPreview} alt="Company Logo" style={{height: '100%', width: '100%', objectFit: 'contain'}} crossOrigin="anonymous" />
           </div>
         )}
         <div>
@@ -218,11 +218,11 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
         <div className="px-6">
             <ReportSection title="VISUAL PROGRESS SUMMARY">
                 <div className="relative h-48 w-full rounded-lg overflow-hidden">
-                    <Image 
+                    <img 
                         src={project.logoUrl || 'https://picsum.photos/seed/default/800/400'} 
                         alt="Site Photo" 
-                        layout="fill" 
-                        objectFit="cover" 
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        crossOrigin="anonymous"
                         data-ai-hint="construction site"
                     />
                 </div>
