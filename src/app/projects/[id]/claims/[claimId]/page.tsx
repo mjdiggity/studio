@@ -18,22 +18,26 @@ export default function ClaimDetailsPage() {
 
 
     useEffect(() => {
-        // Now using a combination of hook-managed state and localStorage for robustness.
-        if (isProjectsLoading) return;
-        
-        const foundProject = allProjects.find((p: Project) => p.id === projectId);
-        if (!foundProject) {
-            setProject(null); // Explicitly set to null if not found
-        } else {
-            setProject(foundProject);
+        if (isProjectsLoading) {
+            return;
         }
 
+        // Project data can come from the hook or localStorage as a fallback
+        let foundProject = allProjects.find((p: Project) => p.id === projectId);
+        if (!foundProject) {
+            const savedProjectsRaw = localStorage.getItem('projects');
+            const allLocalProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
+            foundProject = allLocalProjects.find((p: Project) => p.id === projectId);
+        }
+        setProject(foundProject || null);
+
+        // Claims must be loaded from localStorage as the hook doesn't manage them
         const savedClaimsRaw = localStorage.getItem(`claims_${projectId}`);
-        const allClaims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
-        
-        const foundClaim = allClaims.find((c: Claim) => c.id === claimId);
+        const allClaimsForProject = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
+        const foundClaim = allClaimsForProject.find((c: Claim) => c.id === claimId);
         setClaim(foundClaim || null);
         
+        // Variations also must come from localStorage
         const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
         const allVariations = savedVariationsRaw
           ? JSON.parse(savedVariationsRaw)
