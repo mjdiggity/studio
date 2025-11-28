@@ -21,7 +21,7 @@ import Link from 'next/link';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import { PlusCircle, Settings, Download, Edit, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Claim, Project, Variation } from '@/lib/types';
+import type { Claim, Project, Variation, SovItem, RequestForInformation, ExtensionOfTime, ScheduleItem } from '@/lib/types';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { AddClaimForm } from '@/components/claims/add-claim-form';
 import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
@@ -39,6 +39,7 @@ export default function ProjectClaimsPage() {
   const [variations, setVariations] = useState<Variation[]>([]);
   const [isDataLoading, setIsDataLoading] = useState(true);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<string | null>(null);
+  const [reportDataCache, setReportDataCache] = useState<any>(null);
 
   useEffect(() => {
     const savedProjectsRaw = localStorage.getItem('projects');
@@ -87,20 +88,48 @@ export default function ProjectClaimsPage() {
   const handleGeneratePdf = useCallback(async (claim: Claim) => {
     if (!project) return;
     setIsGeneratingPdf(claim.id);
-    
-    // Open a new window which will handle the PDF generation
-    const printWindow = window.open(`/projects/${project.id}/print?claimId=${claim.id}`, '_blank');
-    
-    // Listen for a message from the print window to know when it's done
-    const handleMessage = (event: MessageEvent) => {
-        if (event.data === 'pdf-generation-complete') {
-            setIsGeneratingPdf(null);
-            window.removeEventListener('message', handleMessage);
-        }
-    };
-    window.addEventListener('message', handleMessage);
 
-  }, [project]);
+    try {
+        const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
+        const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
+        const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
+        const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]');
+        const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
+        const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
+        const allClaims = JSON.parse(localStorage.getItem(`claims_${projectId}`) || '[]');
+
+        const fullReportData = {
+            project,
+            claim,
+            companySettings,
+            variations,
+            rfis,
+            eots,
+            schedule,
+            sovItems,
+            allClaims
+        };
+        
+        setReportDataCache(fullReportData);
+
+        const printWindow = window.open(`/projects/${project.id}/print`, '_blank');
+        
+        const messageHandler = (event: MessageEvent) => {
+            if (event.source === printWindow && event.data === 'ready-for-data') {
+                printWindow.postMessage(fullReportData, '*');
+            }
+            if (event.source === printWindow && event.data === 'pdf-generation-complete') {
+                setIsGeneratingPdf(null);
+                window.removeEventListener('message', messageHandler);
+            }
+        };
+        window.addEventListener('message', messageHandler);
+
+    } catch (error) {
+        console.error("Error preparing report data:", error);
+        setIsGeneratingPdf(null);
+    }
+  }, [project, projectId]);
 
   if (isClaimsLoading || isDataLoading) {
     return <div>Loading claims...</div>;
