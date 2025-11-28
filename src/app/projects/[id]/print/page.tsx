@@ -70,8 +70,8 @@ export default function PrintReportPage() {
   }, [projectId, claimId]);
 
 
-  const generatePdf = useCallback(async () => {
-    if (!reportRef.current) {
+ const generatePdf = useCallback(async () => {
+    if (!reportRef.current || !reportData) {
         setStatus('Report element not found. Cannot generate PDF.');
         return;
     };
@@ -81,9 +81,8 @@ export default function PrintReportPage() {
     try {
         const canvas = await html2canvas(reportRef.current, {
             scale: 2, // Higher scale for better quality
-            useCORS: true,
-            windowWidth: reportRef.current.scrollWidth,
-            windowHeight: reportRef.current.scrollHeight,
+            useCORS: true, // This is crucial for external images
+            allowTaint: true,
         });
 
         const imgData = canvas.toDataURL('image/jpeg', 0.98); // Use JPEG for smaller file size
@@ -97,29 +96,30 @@ export default function PrintReportPage() {
         const pdfHeight = pdf.internal.pageSize.getHeight();
         const canvasWidth = canvas.width;
         const canvasHeight = canvas.height;
-        const ratio = canvasWidth / canvasHeight;
+        const imgRatio = canvasWidth / canvasHeight;
         
-        let finalPdfHeight = pdfWidth / ratio;
-        let heightLeft = finalPdfHeight;
+        let imgHeight = pdfWidth / imgRatio;
+        let heightLeft = imgHeight;
         let position = 0;
         
-        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, finalPdfHeight);
+        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, imgHeight);
         heightLeft -= pdfHeight;
 
         while (heightLeft > 0) {
-            position = heightLeft - finalPdfHeight;
+            position = heightLeft - imgHeight;
             pdf.addPage();
-            pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, finalPdfHeight);
+            pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, imgHeight);
             heightLeft -= pdfHeight;
         }
 
         setStatus('Saving PDF...');
-        if(reportData?.project.name && reportData?.claim.claimNo) {
-          pdf.save(`Claim-Report-${reportData.project.name}-${reportData.claim.claimNo}.pdf`);
+        if(reportData.project.name && reportData.claim.claimNo) {
+          pdf.save(`Claim-Report-${reportData.project.name}-PC${String(reportData.claim.claimNo).padStart(2, '0')}.pdf`);
         }
 
         window.opener?.postMessage('pdf-generation-complete', '*');
-        window.close();
+        // A short delay before closing to ensure the save dialog has appeared
+        setTimeout(() => window.close(), 500);
 
     } catch (error) {
         console.error("Error generating PDF:", error);
@@ -134,30 +134,35 @@ export default function PrintReportPage() {
       // Automatically start generation a bit after the page has rendered
       const timer = setTimeout(() => {
           generatePdf();
-      }, 2000); // Increased delay to ensure all assets are loaded
+      }, 3000); // Increased delay to ensure all assets are loaded
       return () => clearTimeout(timer);
     }
   }, [isLoading, reportData, generatePdf]);
 
   if (isLoading) {
     return (
-        <div className="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center text-gray-800">
-            <Loader2 className="h-12 w-12 animate-spin mb-4" />
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white text-gray-800">
+            <Loader2 className="mb-4 h-12 w-12 animate-spin" />
             <h1 className="text-xl font-bold">Loading Report Data...</h1>
         </div>
     )
   }
 
   if (!reportData) {
-      return <div>Error: Could not load data for the report.</div>
+      return (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white text-destructive">
+            <h1 className="text-xl font-bold">Error: Could not load data for the report.</h1>
+            <p>Please ensure you are viewing this from a valid project.</p>
+        </div>
+      )
   }
 
 
   return (
     <div>
       {/* This is the overlay shown to the user */}
-      <div className="fixed inset-0 bg-black/50 z-50 flex flex-col items-center justify-center text-white">
-        <Loader2 className="h-12 w-12 animate-spin mb-4" />
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/50 text-white">
+        <Loader2 className="mb-4 h-12 w-12 animate-spin" />
         <h1 className="text-xl font-bold">Generating Your Report</h1>
         <p className="mt-2 text-sm">{status}</p>
         <Button onClick={generatePdf} disabled={isGenerating} className="mt-4">

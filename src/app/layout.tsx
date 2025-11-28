@@ -1,18 +1,21 @@
-import type { Metadata } from 'next';
+'use client';
+
 import './globals.css';
 import { AppLayout } from '@/components/layout/app-layout';
 import { Toaster } from '@/components/ui/toaster';
-
-export const metadata: Metadata = {
-  title: 'EDIFICE',
-  description: 'Construction Project Management',
-};
+import { usePathname } from 'next/navigation';
+import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const pathname = usePathname();
+  const isPrintRoute = pathname.includes('/print');
+  const isAuthRoute = pathname === '/login' || pathname === '/signup';
+  const showAppLayout = !isPrintRoute && !isAuthRoute;
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -28,8 +31,10 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body antialiased">
-          <AppLayout>{children}</AppLayout>
-        <Toaster />
+        <FirebaseClientProvider>
+          {showAppLayout ? <AppLayout>{children}</AppLayout> : children}
+          <Toaster />
+        </FirebaseClientProvider>
       </body>
     </html>
   );
