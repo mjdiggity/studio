@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
@@ -8,6 +9,7 @@ import { GanttChart } from '@/components/charts/gantt-chart';
 type CompanySettings = {
   companyName: string;
   address: string;
+
   contactEmail: string;
   contactPhone: string;
   logoPreview: string | null;
@@ -21,6 +23,7 @@ type ClaimReportProps = {
   rfis: RequestForInformation[];
   eots: ExtensionOfTime[];
   schedule: ScheduleItem[];
+  sovItems: SovItem[];
   allClaims: Claim[];
 };
 
@@ -102,7 +105,7 @@ const LandscapePage: React.FC<{children: React.ReactNode}> = ({ children }) => (
 
 // --- MAIN REPORT COMPONENT ---
 export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
-  const { project, claim, companySettings, variations, rfis, eots, schedule, allClaims } = props;
+  const { project, claim, companySettings, variations, rfis, eots, schedule, allClaims, sovItems } = props;
 
   const approvedVariations = useMemo(() => variations.filter(v => v.status === 'Approved'), [variations]);
   const approvedVariationsTotal = useMemo(() => approvedVariations.reduce((sum, v) => sum + (v.value || 0), 0), [approvedVariations]);
