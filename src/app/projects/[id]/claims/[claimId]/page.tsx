@@ -17,7 +17,7 @@ export default function ClaimDetailsPage() {
     const [variations, setVariations] = useState<Variation[]>([]);
     const [isDataLoading, setIsDataLoading] = useState(true);
 
-    const claim = claims.find((c: Claim) => c.id === claimId);
+    const claim = !isClaimsLoading ? claims.find((c: Claim) => c.id === claimId) : undefined;
 
     useEffect(() => {
         const savedProjectsRaw = localStorage.getItem('projects');

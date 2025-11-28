@@ -102,8 +102,12 @@ export default function ProjectClaimsPage() {
 
   }, [project]);
 
-  if (isClaimsLoading || isDataLoading || !project) {
+  if (isClaimsLoading || isDataLoading) {
     return <div>Loading claims...</div>;
+  }
+  
+  if (!project) {
+    return notFound();
   }
 
   const formatCurrency = (value: number) => {
