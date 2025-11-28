@@ -106,7 +106,12 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
   const approvedVariationsTotal = useMemo(() => approvedVariations.reduce((sum, v) => sum + (v.value || 0), 0), [approvedVariations]);
   const revisedContractSum = (project.contractTotal || 0) + approvedVariationsTotal;
 
-  const previousClaims = useMemo(() => allClaims.filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo), [allClaims, claim.claimNo]);
+  const previousClaims = useMemo(() => {
+    // Ensure allClaims is an array before filtering
+    if (!Array.isArray(allClaims)) return [];
+    return allClaims.filter(c => c.status === 'Approved' && c.claimNo < claim.claimNo);
+  }, [allClaims, claim.claimNo]);
+
 
   const allClaimableItems = useMemo(() => {
     const sovAsClaimable = sovItems.map(item => ({
@@ -152,7 +157,6 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
 
   const grossWorkCompleted = useMemo(() => (claim.claimItems || []).reduce((sum, item) => sum + (item.totalCompleted || 0), 0), [claim.claimItems]);
   
-  // FIX: This is the correct way to calculate the previously certified amount.
   const correctPreviouslyCertified = useMemo(() => {
     return previousClaims
       .flatMap(c => c.claimItems || [])
@@ -316,3 +320,5 @@ export const ClaimReport: React.FC<ClaimReportProps> = (props) => {
     </div>
   );
 };
+
+    
