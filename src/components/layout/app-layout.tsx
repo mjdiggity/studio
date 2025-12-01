@@ -44,7 +44,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
 
   useEffect(() => {
-    // This effect runs on the client, where localStorage is available.
     try {
       const savedSettings = localStorage.getItem('companySettings');
       if (savedSettings) {
@@ -54,7 +53,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error("Failed to parse settings from localStorage", error);
     }
-  }, []); // Empty dependency array ensures this runs once on mount
+  }, []);
 
   const handleSignOut = async () => {
     if (auth) {
