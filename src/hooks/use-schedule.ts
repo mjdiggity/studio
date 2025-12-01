@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { ScheduleItem } from '@/lib/types';
 import { format } from 'date-fns';
 
@@ -17,57 +17,89 @@ const formatDate = (dateString: string) => {
     return format(new Date(), 'yyyy-MM-dd');
 }
 
+type ScheduleStore = {
+  [projectId: string]: ScheduleItem[];
+};
+
+const scheduleMemoryState: ScheduleStore = {};
+const listeners: Set<() => void> = new Set();
+
+const notifyListeners = () => {
+  listeners.forEach(listener => listener());
+};
+
+const updateAndPersistSchedule = (projectId: string, tasks: ScheduleItem[]) => {
+  scheduleMemoryState[projectId] = tasks;
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`schedule_${projectId}`, JSON.stringify(tasks));
+    } catch (error) {
+      console.error('Error saving schedule to localStorage', error);
+    }
+  }
+  notifyListeners();
+};
 
 export const useSchedule = (projectId: string) => {
-  const [tasks, setTasks] = useState<ScheduleItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
+  const [tasks, setTasks] = useState<ScheduleItem[]>(() => {
+    if (scheduleMemoryState[projectId]) return scheduleMemoryState[projectId];
     if (typeof window !== 'undefined') {
       try {
         const savedItems = localStorage.getItem(`schedule_${projectId}`);
-        if (savedItems) {
-          setTasks(JSON.parse(savedItems));
-        } else {
-          const initialTasks: ScheduleItem[] = [];
-          setTasks(initialTasks);
-          localStorage.setItem(`schedule_${projectId}`, JSON.stringify(initialTasks));
-        }
+        const loadedTasks = savedItems ? JSON.parse(savedItems) : [];
+        scheduleMemoryState[projectId] = loadedTasks;
+        return loadedTasks;
       } catch (error) {
         console.error('Error reading schedule from localStorage', error);
-        setTasks([]);
-      } finally {
-        setIsLoading(false);
+        return [];
       }
     }
-  }, [projectId]);
+    return [];
+  });
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (!isLoading) {
-      try {
-        localStorage.setItem(`schedule_${projectId}`, JSON.stringify(tasks));
-      } catch (error) {
-        console.error('Error saving schedule to localStorage', error);
+    setIsLoading(false);
+    const listener = () => {
+      setTasks(scheduleMemoryState[projectId] || []);
+    };
+    listeners.add(listener);
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === `schedule_${projectId}`) {
+        try {
+          const savedItems = localStorage.getItem(`schedule_${projectId}`);
+          const newTasks = savedItems ? JSON.parse(savedItems) : [];
+          scheduleMemoryState[projectId] = newTasks;
+          listener();
+        } catch (error) {
+          console.error('Error reading schedule from storage event', error);
+        }
       }
-    }
-  }, [tasks, projectId, isLoading]);
+    };
+    window.addEventListener('storage', handleStorageChange);
 
+    return () => {
+      listeners.delete(listener);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [projectId]);
 
-  const addTask = (newTask: Omit<ScheduleItem, 'id' | 'projectId' | 'percentageComplete'>) => {
-    setTasks((prev) => [
-      ...prev,
-      { 
-          ...newTask, 
-          id: `task-${Date.now()}`, 
-          projectId, 
-          percentageComplete: 0,
-          startDate: formatDate(newTask.startDate),
-          finishDate: formatDate(newTask.finishDate)
-      },
-    ]);
-  };
+  const addTask = useCallback((newTask: Omit<ScheduleItem, 'id' | 'projectId' | 'percentageComplete'>) => {
+    const currentTasks = scheduleMemoryState[projectId] || [];
+    const taskToAdd = { 
+      ...newTask, 
+      id: `task-${Date.now()}`, 
+      projectId, 
+      percentageComplete: 0,
+      startDate: formatDate(newTask.startDate),
+      finishDate: formatDate(newTask.finishDate)
+    };
+    updateAndPersistSchedule(projectId, [...currentTasks, taskToAdd]);
+  }, [projectId]);
 
-  const addMultipleTasks = (newTasks: Omit<ScheduleItem, 'id' | 'projectId' | 'percentageComplete'>[]) => {
+  const addMultipleTasks = useCallback((newTasks: Omit<ScheduleItem, 'id' | 'projectId' | 'percentageComplete'>[]) => {
+    const currentTasks = scheduleMemoryState[projectId] || [];
     const tasksToAdd = newTasks.map(task => ({
       ...task,
       id: `task-${Date.now()}-${Math.random()}`,
@@ -76,20 +108,22 @@ export const useSchedule = (projectId: string) => {
       startDate: formatDate(task.startDate),
       finishDate: formatDate(task.finishDate)
     }));
-    setTasks(prev => [...prev, ...tasksToAdd]);
-  }
+    updateAndPersistSchedule(projectId, [...currentTasks, ...tasksToAdd]);
+  }, [projectId]);
 
-  const updateTask = (taskId: string, updates: Partial<ScheduleItem>) => {
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === taskId ? { ...task, ...updates } : task
-      )
+  const updateTask = useCallback((taskId: string, updates: Partial<ScheduleItem>) => {
+    const currentTasks = scheduleMemoryState[projectId] || [];
+    const updatedTasks = currentTasks.map((task) =>
+      task.id === taskId ? { ...task, ...updates } : task
     );
-  };
+    updateAndPersistSchedule(projectId, updatedTasks);
+  }, [projectId]);
 
-  const deleteTask = (taskId: string) => {
-    setTasks((prev) => prev.filter((task) => task.id !== taskId));
-  };
+  const deleteTask = useCallback((taskId: string) => {
+    const currentTasks = scheduleMemoryState[projectId] || [];
+    const updatedTasks = currentTasks.filter((task) => task.id !== taskId);
+    updateAndPersistSchedule(projectId, updatedTasks);
+  }, [projectId]);
 
   return { tasks, addTask, addMultipleTasks, updateTask, deleteTask, isLoading };
 };

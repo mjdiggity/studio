@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useParams, notFound, useRouter } from 'next/navigation';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -41,7 +40,7 @@ export default function PrintReportPage() {
   const claimId = params.claimId as string;
 
   useEffect(() => {
-    if (!projectId || !claimId) return;
+    if (!projectId || !claimId || typeof window === 'undefined') return;
 
     try {
       const projectJSON = localStorage.getItem('projects');

@@ -11,31 +11,27 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import type { Project, Claim } from '@/lib/types';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
+import { useProjects } from '@/hooks/use-projects';
+import { useClaims } from '@/hooks/use-claims';
 
 export function ProgressClaimChart({ projectId }: { projectId: string }) {
-  const [project, setProject] = useState<Project | null>(null);
-  const [projectClaims, setProjectClaims] = useState<Claim[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { projects, isLoading: isProjectsLoading } = useProjects();
+  const { claims, isLoading: isClaimsLoading } = useClaims(projectId);
+  
+  const project = useMemo(() => {
+    return projects.find((p: Project) => p.id === projectId);
+  }, [projects, projectId]);
 
-  useEffect(() => {
-    // Fetch project
-    const savedProjectsRaw = localStorage.getItem('projects');
-    const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
-    const foundProject = allProjects.find((p: Project) => p.id === projectId);
-    setProject(foundProject || null);
-    
-    // Fetch claims
-    const savedClaimsRaw = localStorage.getItem(`claims_${projectId}`);
-    const allClaims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
-    setProjectClaims(allClaims.filter((c: Claim) => c.status === 'Approved'));
+  const approvedClaims = useMemo(() => {
+    return claims.filter((c: Claim) => c.status === 'Approved');
+  }, [claims]);
 
-    setIsLoading(false);
-  }, [projectId]);
+  const isLoading = isProjectsLoading || isClaimsLoading;
 
   if (isLoading || !project) return null;
 
-  const totalClaimed = projectClaims.reduce((acc, claim) => {
+  const totalClaimed = approvedClaims.reduce((acc, claim) => {
     if (!claim.claimItems) return acc;
     return (
       acc +

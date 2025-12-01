@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -12,27 +11,25 @@ import { GanttChart } from '@/components/charts/gantt-chart';
 import { PlusCircle } from 'lucide-react';
 import { notFound, useParams } from 'next/navigation';
 import type { Project } from '@/lib/types';
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { AddScheduleItemForm } from '@/components/schedule/add-schedule-item-form';
 import { ImportScheduleDialog } from '@/components/schedule/import-schedule-dialog';
 import { useSchedule } from '@/hooks/use-schedule';
+import { useProjects } from '@/hooks/use-projects';
 
 
 export default function ProjectSchedulePage() {
   const params = useParams();
   const projectId = params.id as string;
   
-  const [project, setProject] = useState<Project | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const { tasks, addTask, addMultipleTasks, deleteTask, updateTask } = useSchedule(projectId);
+  const { projects, isLoading: isProjectsLoading } = useProjects();
+  const { tasks, addTask, addMultipleTasks, deleteTask, updateTask, isLoading: isScheduleLoading } = useSchedule(projectId);
 
-  useEffect(() => {
-    const savedProjectsRaw = localStorage.getItem('projects');
-    const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
-    const foundProject = allProjects.find((p: Project) => p.id === projectId);
-    setProject(foundProject || null);
-    setIsLoading(false);
-  }, [projectId]);
+  const project = useMemo(() => {
+    return projects.find((p: Project) => p.id === projectId);
+  }, [projects, projectId]);
+
+  const isLoading = isProjectsLoading || isScheduleLoading;
 
   if (isLoading) {
     return <div>Loading schedule...</div>;
@@ -70,5 +67,3 @@ export default function ProjectSchedulePage() {
     </div>
   );
 }
-
-    

@@ -20,10 +20,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import type { Project, SovItem } from '@/lib/types';
+import type { Project } from '@/lib/types';
 import { PlusCircle, Trash2 } from 'lucide-react';
 import { useSov } from '@/hooks/use-sov';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { useProjects } from '@/hooks/use-projects';
 
 type SovSettingsDialogProps = {
   children: React.ReactNode;
@@ -43,16 +44,11 @@ export function SovSettingsDialog({
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const { sovItems, addItem, updateItem, deleteItem, totalValue } = useSov(projectId);
-  const [project, setProject] = useState<Project | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      const savedProjectsRaw = localStorage.getItem('projects');
-      const allProjects = savedProjectsRaw ? JSON.parse(savedProjectsRaw) : [];
-      const foundProject = allProjects.find((p: Project) => p.id === projectId);
-      setProject(foundProject || null);
-    }
-  }, [open, projectId]);
+  const { projects } = useProjects();
+  
+  const project = useMemo(() => {
+    return projects.find((p: Project) => p.id === projectId);
+  }, [projects, projectId]);
 
   const [newItemDescription, setNewItemDescription] = useState('');
   const [newItemValue, setNewItemValue] = useState('');

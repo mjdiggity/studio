@@ -21,136 +21,40 @@ import { useParams } from 'next/navigation';
 import { Paperclip } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Variation } from '@/lib/types';
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useMemo, useCallback } from 'react';
 import { AddVariationForm } from '@/components/variations/add-variation-form';
 import { EditVariationForm } from '@/components/variations/edit-variation-form';
+import { useVariations } from '@/hooks/use-variations';
 
-const createSyncedStore = <T,>(keyPrefix: string) => {
-  const listeners: Map<string, Set<(data: T[]) => void>> = new Map();
-  const memoryState: Map<string, T[]> = new Map();
-
-  const getStoreKey = (id: string) => `${keyPrefix}_${id}`;
-
-  const updateStateAndNotify = (id: string, newState: T[]) => {
-    const storeKey = getStoreKey(id);
-    memoryState.set(id, newState);
-    try {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(storeKey, JSON.stringify(newState));
-        window.dispatchEvent(new StorageEvent('storage', { key: storeKey }));
-      }
-    } catch (e) {
-      console.error(`Failed to save ${storeKey} to localStorage:`, e);
-    }
-    listeners.get(id)?.forEach((listener) => listener(newState));
-  };
-
-  const useStore = (id: string) => {
-    const storeKey = getStoreKey(id);
-    
-    const getInitialState = () => {
-      if (memoryState.has(id)) return memoryState.get(id)!;
-      if (typeof window !== 'undefined') {
-        try {
-          const savedData = window.localStorage.getItem(storeKey);
-          const data = savedData ? JSON.parse(savedData) : [];
-          memoryState.set(id, data);
-          return data;
-        } catch (e) {
-          console.error(`Failed to initialize ${storeKey} from localStorage:`, e);
-          return [];
-        }
-      }
-      return [];
-    };
-
-    const [state, setState] = useState<T[]>(getInitialState);
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-      const initialData = getInitialState();
-      setState(initialData);
-      setIsLoading(false);
-
-      const callback = (data: T[]) => {
-        setState(data);
-      };
-
-      if (!listeners.has(id)) {
-        listeners.set(id, new Set());
-      }
-      listeners.get(id)!.add(callback);
-
-      const handleStorageChange = (e: StorageEvent) => {
-        if (e.key === storeKey) {
-          const newData = getInitialState();
-          setState(newData);
-        }
-      };
-
-      window.addEventListener('storage', handleStorageChange);
-
-      return () => {
-        listeners.get(id)?.delete(callback);
-        window.removeEventListener('storage', handleStorageChange);
-      };
-    }, [id, storeKey]);
-
-    const addItem = (newItem: Omit<T, 'id' | 'projectId'>) => {
-        const currentData = memoryState.get(id) || [];
-        const fullNewItem = { ...newItem, id: `item-${Date.now()}`, projectId: id } as T;
-        updateStateAndNotify(id, [...currentData, fullNewItem]);
-    };
-    
-    const updateItem = (itemId: string, updates: Partial<T>) => {
-        const currentData = memoryState.get(id) || [];
-        const updatedData = currentData.map(item => (item as any).id === itemId ? { ...item, ...updates } : item);
-        updateStateAndNotify(id, updatedData);
-    }
-
-    return { state, isLoading, addItem, updateItem };
-  };
-
-  return { useStore };
-};
-
-const variationsStore = createSyncedStore<Variation>('variations');
 
 export default function ProjectVariationsPage() {
   const params = useParams();
   const projectId = params.id as string;
-  const { state: projectVariations, isLoading, addItem, updateItem } = variationsStore.useStore(projectId);
+  const { variations, addVariation, updateVariation, isLoading } = useVariations(projectId);
 
   const handleAddVariation = useCallback((newVariationData: Omit<Variation, 'id' | 'projectId'>) => {
-    const currentVariations = projectVariations || [];
-    const lastVoNum = currentVariations
-      .map(v => parseInt(v.voNo.replace('VO-', ''), 10))
-      .filter(n => !isNaN(n))
-      .reduce((max, num) => Math.max(max, num), 0);
-    const nextVoNo = `VO-${String(lastVoNum + 1).padStart(2, '0')}`;
-      
-    addItem({ ...newVariationData, voNo: nextVoNo } as Omit<Variation, 'id' | 'projectId'>);
-  }, [addItem, projectVariations]);
+    addVariation(newVariationData);
+  }, [addVariation]);
 
   const handleUpdateVariation = useCallback((updatedVariation: Variation) => {
-    updateItem(updatedVariation.id, updatedVariation);
-  }, [updateItem]);
+    updateVariation(updatedVariation.id, updatedVariation);
+  }, [updateVariation]);
 
   const nextVoNo = useMemo(() => {
-    if(!projectVariations) return 'VO-01';
-    const lastVoNum = projectVariations
+    if(!variations) return 'VO-01';
+    const lastVoNum = variations
       .map(v => parseInt(v.voNo.replace('VO-', ''), 10))
       .filter(n => !isNaN(n))
       .reduce((max, num) => Math.max(max, num), 0);
     return `VO-${String(lastVoNum + 1).padStart(2, '0')}`;
-  }, [projectVariations]);
+  }, [variations]);
 
   const approvedTotal = useMemo(() => {
-    if(!projectVariations) return 0;
-    return projectVariations
+    if(!variations) return 0;
+    return variations
         .filter(v => v.status === 'Approved')
         .reduce((sum, v) => sum + v.value, 0);
-  }, [projectVariations]);
+  }, [variations]);
 
 
   if (isLoading) {
@@ -183,7 +87,7 @@ export default function ProjectVariationsPage() {
         <AddVariationForm onVariationAdded={handleAddVariation} nextVoNo={nextVoNo} />
       </CardHeader>
       <CardContent>
-       {projectVariations && projectVariations.length > 0 ? (
+       {variations && variations.length > 0 ? (
         <Table>
           <TableHeader>
             <TableRow>
@@ -196,7 +100,7 @@ export default function ProjectVariationsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {projectVariations.map((v) => (
+            {variations.map((v) => (
               <TableRow key={v.id}>
                 <TableCell className="font-medium">{v.voNo}</TableCell>
                 <TableCell>{v.description}</TableCell>

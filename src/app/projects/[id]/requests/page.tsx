@@ -20,123 +20,28 @@ import { Badge } from '@/components/ui/badge';
 import { Mail } from 'lucide-react';
 import type { RequestForInformation, ExtensionOfTime } from '@/lib/types';
 import { useParams } from 'next/navigation';
-import { useEffect, useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { AddRfiForm } from '@/components/requests/add-rfi-form';
 import { EditRfiForm } from '@/components/requests/edit-rfi-form';
 import { AddEotForm } from '@/components/requests/add-eot-form';
 import { EditEotForm } from '@/components/requests/edit-eot-form';
-
-// Centralized store for cross-component state synchronization
-const createSyncedStore = <T extends {id: string}>(keyPrefix: string) => {
-    const listeners: Map<string, Set<(data: T[]) => void>> = new Map();
-    const memoryState: Map<string, T[]> = new Map();
-
-    const getStoreKey = (id: string) => `${keyPrefix}_${id}`;
-
-    const updateStateAndNotify = (id: string, newState: T[]) => {
-        const storeKey = getStoreKey(id);
-        memoryState.set(id, newState);
-        try {
-            if (typeof window !== 'undefined') {
-                window.localStorage.setItem(storeKey, JSON.stringify(newState));
-                window.dispatchEvent(new StorageEvent('storage', { key: storeKey }));
-            }
-        } catch (e) {
-            console.error(`Failed to save ${storeKey} to localStorage:`, e);
-        }
-        listeners.get(id)?.forEach((listener) => listener(newState));
-    };
-
-    const useStore = (id: string) => {
-        const storeKey = getStoreKey(id);
-        
-        const getInitialState = (): T[] => {
-            if (memoryState.has(id)) return memoryState.get(id)!;
-            if (typeof window !== 'undefined') {
-                try {
-                    const savedData = window.localStorage.getItem(storeKey);
-                    const data = savedData ? JSON.parse(savedData) : [];
-                    memoryState.set(id, data);
-                    return data;
-                } catch (e) {
-                    console.error(`Failed to initialize ${storeKey} from localStorage:`, e);
-                    memoryState.set(id, []);
-                    return [];
-                }
-            }
-            return [];
-        };
-
-        const [state, setState] = useState<T[]>(getInitialState);
-        const [isLoading, setIsLoading] = useState(true);
-
-        useEffect(() => {
-            const initialData = getInitialState();
-            setState(initialData);
-            setIsLoading(false);
-
-            const callback = (data: T[]) => setState(data);
-
-            if (!listeners.has(id)) {
-                listeners.set(id, new Set());
-            }
-            listeners.get(id)!.add(callback);
-
-            const handleStorageChange = (e: StorageEvent) => {
-                if (e.key === storeKey) {
-                    const newData = getInitialState();
-                    setState(newData);
-                }
-            };
-
-            window.addEventListener('storage', handleStorageChange);
-
-            return () => {
-                listeners.get(id)?.delete(callback);
-                window.removeEventListener('storage', handleStorageChange);
-            };
-        }, [id, storeKey]);
-
-        const addItem = (newItem: Omit<T, 'id'>) => {
-            const currentData = memoryState.get(id) || [];
-            const fullNewItem = { ...newItem, id: `${keyPrefix}-${Date.now()}` } as T;
-            updateStateAndNotify(id, [...currentData, fullNewItem]);
-        };
-
-        const updateItem = (itemId: string, updates: Partial<T>) => {
-            const currentData = memoryState.get(id) || [];
-            const updatedData = currentData.map(item => item.id === itemId ? { ...item, ...updates } : item);
-            updateStateAndNotify(id, updatedData);
-        };
-
-        return { state, isLoading, addItem, updateItem };
-    };
-
-    return { useStore };
-};
-
-
-const rfiStore = createSyncedStore<RequestForInformation>('rfis');
-const eotStore = createSyncedStore<ExtensionOfTime>('eots');
-
+import { useRfi } from '@/hooks/use-rfi';
+import { useEot } from '@/hooks/use-eot';
 
 function RfiTab({ projectId }: { projectId: string }) {
-  const { state: projectRfis, isLoading, addItem, updateItem } = rfiStore.useStore(projectId);
+  const { rfis, addRfi, updateRfi, isLoading } = useRfi(projectId);
 
   const handleAddRfi = (newRfiData: Omit<RequestForInformation, 'id' | 'projectId' | 'rfiNo'>) => {
-      const currentRfis = projectRfis || [];
-      const newRfiNo = (currentRfis.length > 0 ? Math.max(...currentRfis.map(r => r.rfiNo)) : 0) + 1;
-      addItem({ ...newRfiData, projectId, rfiNo: newRfiNo });
+      addRfi(newRfiData);
   };
 
   const handleUpdateRfi = (updatedRfi: RequestForInformation) => {
-      updateItem(updatedRfi.id, updatedRfi);
+      updateRfi(updatedRfi.id, updatedRfi);
   };
 
   const nextRfiNo = useMemo(() => {
-    const currentRfis = projectRfis || [];
-    return (currentRfis.length > 0 ? Math.max(...currentRfis.map(r => r.rfiNo)) : 0) + 1;
-  }, [projectRfis]);
+    return (rfis.length > 0 ? Math.max(...rfis.map(r => r.rfiNo)) : 0) + 1;
+  }, [rfis]);
 
 
   const outlookMailTo = (rfi: RequestForInformation) => {
@@ -167,7 +72,7 @@ function RfiTab({ projectId }: { projectId: string }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {projectRfis?.map((rfi) => (
+            {rfis?.map((rfi) => (
               <TableRow key={rfi.id}>
                 <TableCell className="font-medium">{`RFI-${String(rfi.rfiNo).padStart(2, '0')}`}</TableCell>
                 <TableCell>
@@ -197,22 +102,19 @@ function RfiTab({ projectId }: { projectId: string }) {
 }
 
 function EotTab({ projectId }: { projectId: string }) {
-    const { state: projectEots, isLoading, addItem, updateItem } = eotStore.useStore(projectId);
+    const { eots, addEot, updateEot, isLoading } = useEot(projectId);
 
     const handleAddEot = (newEotData: Omit<ExtensionOfTime, 'id' | 'projectId' | 'eotNo' | 'status'>) => {
-        const currentEots = projectEots || [];
-        const newEotNo = (currentEots.length > 0 ? Math.max(...currentEots.map(e => e.eotNo)) : 0) + 1;
-        addItem({ ...newEotData, projectId, eotNo: newEotNo, status: 'Pending' });
+        addEot(newEotData);
     };
 
     const handleUpdateEot = (updatedEot: ExtensionOfTime) => {
-        updateItem(updatedEot.id, updatedEot);
+        updateEot(updatedEot.id, updatedEot);
     };
 
     const nextEotNo = useMemo(() => {
-      const currentEots = projectEots || [];
-      return (currentEots.length > 0 ? Math.max(...currentEots.map(e => e.eotNo)) : 0) + 1;
-    }, [projectEots]);
+      return (eots.length > 0 ? Math.max(...eots.map(e => e.eotNo)) : 0) + 1;
+    }, [eots]);
 
 
   const getStatusClass = (status: 'Pending' | 'Approved' | 'Rejected') => {
@@ -247,7 +149,7 @@ function EotTab({ projectId }: { projectId: string }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {projectEots?.map((eot) => (
+            {eots?.map((eot) => (
               <TableRow key={eot.id}>
                 <TableCell className="font-medium">{`EOT-${String(eot.eotNo).padStart(2, '0')}`}</TableCell>
                 <TableCell>

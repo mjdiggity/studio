@@ -12,14 +12,14 @@ import {
   Archive,
 } from 'lucide-react';
 import Link from 'next/link';
-import type { Project, Claim, Variation } from '@/lib/types';
+import type { Project } from '@/lib/types';
 import { AddProjectForm } from '@/components/projects/add-project-form';
 import {
   Card,
   CardContent,
-  CardFooter,
   CardHeader,
   CardTitle,
+  CardFooter
 } from '@/components/ui/card';
 import Image from 'next/image';
 import { useProjects } from '@/hooks/use-projects';
@@ -33,57 +33,36 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useClaims } from '@/hooks/use-claims';
+import { useVariations } from '@/hooks/use-variations';
+
 
 export default function DashboardPage() {
   const { projects, addProject, updateProject, archiveProject, isLoading } = useProjects();
-  const [allClaims, setAllClaims] = useState<Claim[]>([]);
-  const [allVariations, setAllVariations] = useState<Variation[]>([]);
+  
+  const allClaims = useMemo(() => {
+    if (isLoading || !projects) return [];
+    return projects.flatMap(p => {
+      // This is a temporary way to access claims from other hooks
+      // In a real app, you might have a global state or context
+      if (typeof window === 'undefined') return [];
+      const savedClaims = localStorage.getItem(`claims_${p.id}`);
+      return savedClaims ? JSON.parse(savedClaims) : [];
+    });
+  }, [projects, isLoading]);
+
+  const allVariations = useMemo(() => {
+    if (isLoading || !projects) return [];
+    return projects.flatMap(p => {
+      if (typeof window === 'undefined') return [];
+      const savedVariations = localStorage.getItem(`variations_${p.id}`);
+      return savedVariations ? JSON.parse(savedVariations) : [];
+    });
+  }, [projects, isLoading]);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingProjectId, setUploadingProjectId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    // A function to load all associated data for projects
-    const loadAssociatedData = () => {
-      if (!isLoading && projects) {
-        const claims: Claim[] = [];
-        const variations: Variation[] = [];
-        projects.forEach((p) => {
-          try {
-            const savedClaims = localStorage.getItem(`claims_${p.id}`);
-            if (savedClaims) {
-              claims.push(...JSON.parse(savedClaims));
-            }
-            const savedVariations = localStorage.getItem(`variations_${p.id}`);
-            if (savedVariations) {
-              variations.push(...JSON.parse(savedVariations));
-            }
-          } catch (e) {
-            console.error(`Failed to parse data for project ${p.id}`, e);
-          }
-        });
-        setAllClaims(claims);
-        setAllVariations(variations);
-      }
-    };
-    
-    loadAssociatedData();
-
-    // Listen for storage events to reload data when it changes in other tabs
-    const handleStorageChange = (e: StorageEvent) => {
-        if (e.key?.startsWith('claims_') || e.key?.startsWith('variations_') || e.key === 'projects_updated') {
-            loadAssociatedData();
-        }
-    };
-    
-    window.addEventListener('storage', handleStorageChange);
-
-    return () => {
-        window.removeEventListener('storage', handleStorageChange);
-    };
-
-  }, [projects, isLoading]);
 
   const { totalClaimed, totalRevisedValue, overallPercentage } =
     useMemo(() => {
@@ -173,31 +152,6 @@ export default function DashboardPage() {
     fileInputRef.current?.click();
   };
 
-
-  // Mock user state
-  const user = { uid: 'mock-user' };
-
-  if (!user) {
-    return (
-      <div className="flex h-[80vh] flex-col items-center justify-center gap-4 text-center">
-        <Building className="h-16 w-16 text-muted-foreground" />
-        <h1 className="text-2xl font-bold">Welcome to EDIFICE</h1>
-        <p className="max-w-md text-muted-foreground">
-          Please sign in to manage your construction projects. This is a demo
-          app, you can sign in with a test account.
-        </p>
-        <div className="flex gap-2">
-          <Link href="/login">
-            <Button>Login</Button>
-          </Link>
-          <Link href="/signup">
-            <Button variant="outline">Sign Up</Button>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   const totalProjects = projects?.length ?? 0;
   const totalValue =
     projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
@@ -260,11 +214,9 @@ export default function DashboardPage() {
               return (
                 <Card
                   key={project.id}
-                  className="flex w-full h-full flex-col justify-between overflow-hidden transition-all hover:shadow-md"
+                  className="flex w-full h-full flex-col justify-between overflow-hidden"
                 >
-                  <Link href={`/projects/${project.id}`} className="flex flex-col flex-grow">
-                    <div>
-                      <CardHeader className="p-0">
+                    <Link href={`/projects/${project.id}`} className="flex flex-col flex-grow group">
                         <div className="relative h-48 w-full">
                           <Image
                             src={
@@ -273,83 +225,80 @@ export default function DashboardPage() {
                             }
                             alt={project.name}
                             fill
-                            className="object-cover"
+                            className="object-cover transition-transform duration-300 group-hover:scale-105"
                             data-ai-hint={'construction building'}
                           />
-                           <div className="absolute right-2 top-2 flex gap-1">
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                       <Button
-                                          size="icon"
-                                          variant="ghost"
-                                          className="h-8 w-8 rounded-full bg-black/30 text-white hover:bg-black/50"
-                                          onClick={(e) => {
-                                              e.preventDefault();
-                                              e.stopPropagation();
-                                              triggerFileUpload(project.id);
-                                          }}
-                                        >
-                                          <Upload className="h-4 w-4" />
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      <p>Upload Image</p>
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            className="h-8 w-8 rounded-full bg-black/30 text-white hover:bg-black/50"
-                                            onClick={(e) => {
-                                                e.preventDefault();
-                                                e.stopPropagation();
-                                                archiveProject(project.id);
-                                            }}
-                                            >
-                                            <Archive className="h-4 w-4" />
-                                        </Button>
-                                    </TooltipTrigger>
-                                     <TooltipContent>
-                                      <p>Archive Project</p>
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
+                           <div className="absolute inset-0 bg-black/20"></div>
+                        </div>
+                        <div className="p-4 flex flex-col flex-grow">
+                            <CardTitle className="mb-1 text-xl group-hover:text-primary">
+                            {project.name}
+                            </CardTitle>
+                            <p className="mb-4 text-sm text-muted-foreground">
+                            {project.client}
+                            </p>
+                            <div className="space-y-2 mt-auto">
+                            <div className="flex justify-between text-sm">
+                                <span className="font-medium">Revised Value:</span>
+                                <span>{`$${(revisedValue / 1000000).toFixed(
+                                2
+                                )}M`}</span>
+                            </div>
+                            <div className="flex justify-between text-sm">
+                                <span className="font-medium">Claimed:</span>
+                                <span>{`$${(claimed / 1000000).toFixed(2)}M`}</span>
+                            </div>
                             </div>
                         </div>
-                      </CardHeader>
-                      <CardContent className="p-4">
-                        <CardTitle className="mb-1 text-xl">
-                          {project.name}
-                        </CardTitle>
-                        <p className="mb-4 text-sm text-muted-foreground">
-                          {project.client}
-                        </p>
-                        <div className="space-y-2">
-                          <div className="flex justify-between text-sm">
-                            <span className="font-medium">Revised Value:</span>
-                            <span>{`$${(revisedValue / 1000000).toFixed(
-                              2
-                            )}M`}</span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="font-medium">Claimed:</span>
-                            <span>{`$${(claimed / 1000000).toFixed(2)}M`}</span>
-                          </div>
+                    </Link>
+                    <CardFooter className="flex flex-col gap-2 p-4 pt-0">
+                        <div className="absolute right-2 top-2 flex gap-1 z-10">
+                            <TooltipProvider>
+                                <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-8 w-8 rounded-full bg-black/30 text-white hover:bg-black/50"
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            triggerFileUpload(project.id);
+                                        }}
+                                    >
+                                        <Upload className="h-4 w-4" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Upload Image</p>
+                                </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                            <TooltipProvider>
+                                <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-8 w-8 rounded-full bg-black/30 text-white hover:bg-black/50"
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            archiveProject(project.id);
+                                        }}
+                                        >
+                                        <Archive className="h-4 w-4" />
+                                    </Button>
+                                </TooltipTrigger>
+                                    <TooltipContent>
+                                    <p>Archive Project</p>
+                                </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
                         </div>
-                      </CardContent>
-                    </div>
-                  </Link>
-                  <CardFooter className="flex flex-col gap-2 p-4 pt-0">
-                    <Progress value={percentage} className="h-2" />
-                    <span className="w-full text-right text-xs font-semibold text-muted-foreground">{`${percentage.toFixed(
-                      1
-                    )}% Complete`}</span>
-                  </CardFooter>
+                        <Progress value={percentage} className="h-2" />
+                        <span className="w-full text-right text-xs font-semibold text-muted-foreground">{`${percentage.toFixed(
+                        1
+                        )}% Complete`}</span>
+                    </CardFooter>
                 </Card>
               );
             })}

@@ -1,10 +1,8 @@
-
 'use client';
 
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/layout/page-header';
 import { ArchiveRestore, Building } from 'lucide-react';
-import type { Project } from '@/lib/types';
 import {
   Card,
   CardContent,
@@ -19,7 +17,12 @@ export default function ArchivePage() {
   const { archivedProjects, unarchiveProject, isLoading } = useProjects();
 
   if (isLoading) {
-    return <div>Loading archived projects...</div>;
+    return (
+        <div className="flex flex-col items-center justify-center rounded-md border border-dashed p-12 text-center">
+            <Building className="mx-auto h-12 w-12 animate-pulse text-muted-foreground" />
+            <h3 className="mt-4 text-lg font-semibold">Loading Archived Projects...</h3>
+        </div>
+    );
   }
 
   return (

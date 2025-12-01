@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -20,13 +19,15 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { useParams, notFound, useRouter } from 'next/navigation';
-import { PlusCircle, Settings, Download, Edit, Loader2 } from 'lucide-react';
+import { PlusCircle, Settings, Download, Edit } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Claim, Project, Variation, SovItem, RequestForInformation, ExtensionOfTime, ScheduleItem } from '@/lib/types';
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import type { Claim, Project } from '@/lib/types';
+import { useMemo, useCallback } from 'react';
 import { AddClaimForm } from '@/components/claims/add-claim-form';
 import { SovSettingsDialog } from '@/components/claims/sov-settings-dialog';
 import { useClaims } from '@/hooks/use-claims';
+import { useProjects } from '@/hooks/use-projects';
+import { useVariations } from '@/hooks/use-variations';
 
 
 export default function ProjectClaimsPage() {
@@ -35,33 +36,12 @@ export default function ProjectClaimsPage() {
   const projectId = params.id as string;
   
   const { claims: projectClaims, addClaim, isLoading: isClaimsLoading } = useClaims(projectId);
+  const { projects, isLoading: isProjectsLoading } = useProjects();
+  const { variations, isLoading: isVariationsLoading } = useVariations(projectId);
   
-  const [project, setProject] = useState<Project | null>(null);
-  const [variations, setVariations] = useState<Variation[]>([]);
-  const [isDataLoading, setIsDataLoading] = useState(true);
-
-  useEffect(() => {
-    // This effect ensures project data is loaded from localStorage.
-    if (typeof window !== 'undefined') {
-        try {
-            const savedProjectsRaw = localStorage.getItem('projects');
-            if (savedProjectsRaw) {
-                const allProjects = JSON.parse(savedProjectsRaw);
-                const foundProject = allProjects.find((p: Project) => p.id === projectId);
-                setProject(foundProject || null);
-            }
-            
-            const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
-            if(savedVariationsRaw) {
-                setVariations(JSON.parse(savedVariationsRaw));
-            }
-        } catch (e) {
-            console.error("Failed to load project data from localStorage", e);
-        } finally {
-            setIsDataLoading(false);
-        }
-    }
-  }, [projectId]);
+  const project = useMemo(() => {
+    return projects.find((p: Project) => p.id === projectId);
+  }, [projects, projectId]);
 
   const handleAddClaim = (newClaimData: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems' >) => {
     return addClaim(newClaimData);
@@ -96,16 +76,17 @@ export default function ProjectClaimsPage() {
   
   const handleGeneratePdf = useCallback((claim: Claim) => {
     if (!project) return;
-    // Navigate to the print page instead of opening a popup
     router.push(`/projects/${project.id}/print/${claim.id}`);
   }, [project, router]);
 
-  if (isClaimsLoading || isDataLoading) {
+  const isLoading = isClaimsLoading || isProjectsLoading || isVariationsLoading;
+
+  if (isLoading) {
     return <div>Loading claims...</div>;
   }
   
   if (!project) {
-    return notFound();
+    notFound();
   }
 
   const formatCurrency = (value: number) => {

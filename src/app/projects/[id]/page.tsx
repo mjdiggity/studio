@@ -14,13 +14,16 @@ import {
   Plus,
   HelpCircle,
   Clock,
-  User,
   Home,
   FilePen
 } from 'lucide-react';
 import { ProgressClaimChart } from '@/components/charts/progress-claim-chart';
-import type { Project, Variation, RequestForInformation as Rfi, ExtensionOfTime as Eot } from '@/lib/types';
-import { useState, useEffect } from 'react';
+import type { Project } from '@/lib/types';
+import { useMemo } from 'react';
+import { useProjects } from '@/hooks/use-projects';
+import { useVariations } from '@/hooks/use-variations';
+import { useRfi } from '@/hooks/use-rfi';
+import { useEot } from '@/hooks/use-eot';
 
 function StatListItem({
   label,
@@ -46,38 +49,31 @@ export default function ProjectContractPage() {
   const params = useParams();
   const projectId = params.id as string;
   
-  const [project, setProject] = useState<Project | null>(null);
-  const [variations, setVariations] = useState<Variation[]>([]);
-  const [rfis, setRfis] = useState<Rfi[]>([]);
-  const [eots, setEots] = useState<Eot[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { projects, isLoading: isProjectsLoading } = useProjects();
+  const { variations, isLoading: isVariationsLoading } = useVariations(projectId);
+  const { rfis, isLoading: isRfisLoading } = useRfi(projectId);
+  const { eots, isLoading: isEotsLoading } = useEot(projectId);
 
-  useEffect(() => {
-    const savedProjects = localStorage.getItem('projects');
-    const allProjects = savedProjects ? JSON.parse(savedProjects) : [];
-    const foundProject = allProjects.find((p: Project) => p.id === projectId) || null;
-    setProject(foundProject);
+  const project = useMemo(() => {
+    return projects.find((p: Project) => p.id === projectId);
+  }, [projects, projectId]);
 
-    const savedVariationsRaw = localStorage.getItem(`variations_${projectId}`);
-    const allVariations = savedVariationsRaw
-      ? JSON.parse(savedVariationsRaw)
-      : [];
-    setVariations(allVariations);
+  const isLoading = isProjectsLoading || isVariationsLoading || isRfisLoading || isEotsLoading;
+
+  const {
+    variationsTotal,
+    openRfis,
+    pendingEots,
+    pendingVos
+  } = useMemo(() => {
+    const approvedVariations = variations?.filter((v) => v.status === 'Approved') ?? [];
+    const variationsTotal = approvedVariations.reduce((sum, v) => sum + v.value, 0);
+    const openRfis = rfis?.filter((r) => !r.answer).length ?? 0;
+    const pendingEots = eots?.filter((e) => e.status === 'Pending').length ?? 0;
+    const pendingVos = variations?.filter((v) => v.status === 'Proposed').length ?? 0;
     
-    const savedRfisRaw = localStorage.getItem(`rfis_${projectId}`);
-    const allRfis = savedRfisRaw
-      ? JSON.parse(savedRfisRaw)
-      : [];
-    setRfis(allRfis);
-
-    const savedEotsRaw = localStorage.getItem(`eots_${projectId}`);
-    const allEots = savedEotsRaw
-      ? JSON.parse(savedEotsRaw)
-      : [];
-    setEots(allEots);
-    
-    setIsLoading(false);
-  }, [projectId]);
+    return { variationsTotal, openRfis, pendingEots, pendingVos };
+  }, [variations, rfis, eots]);
 
 
   if (isLoading) {
@@ -87,14 +83,6 @@ export default function ProjectContractPage() {
   if (!project) {
     notFound();
   }
-
-  const projectVariations =
-    variations?.filter((v) => v.status === 'Approved') ?? [];
-  const variationsTotal = projectVariations.reduce((sum, v) => sum + v.value, 0);
-
-  const openRfis = rfis?.filter((r) => !r.answer).length ?? 0;
-  const pendingEots = eots?.filter((e) => e.status === 'Pending').length ?? 0;
-  const pendingVos = variations?.filter((v) => v.status === 'Proposed').length ?? 0;
   
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat('en-US', {
