@@ -16,6 +16,7 @@ import {
   Card,
   CardContent,
   CardHeader,
+  CardFooter,
   CardTitle,
 } from '@/components/ui/card';
 import { useProjects } from '@/hooks/use-projects';
