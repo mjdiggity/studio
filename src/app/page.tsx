@@ -10,7 +10,6 @@ import {
   PlusCircle,
   Building,
 } from 'lucide-react';
-import type { Project } from '@/lib/types';
 import { AddProjectForm } from '@/components/projects/add-project-form';
 import {
   Card,

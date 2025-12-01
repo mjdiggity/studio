@@ -28,8 +28,6 @@ export function ProjectCard({ project }: ProjectCardProps) {
   });
 
   useEffect(() => {
-    // This logic remains client-side as it depends on localStorage which is not part of this refactor
-    // A future refactor would move claims and variations to Firestore as well
     if (typeof window === 'undefined') {
         setIsCalculating(false);
         return;
