@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { Project } from '@/lib/types';
 import { useUser } from '@/firebase/provider';
 import {
@@ -8,12 +8,10 @@ import {
   doc,
   addDoc,
   updateDoc,
-  query,
-  where,
   getFirestore,
 } from 'firebase/firestore';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { useMemoFirebase as useMemo } from '@/firebase/provider';
+import { useMemoFirebase } from '@/firebase/provider';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -21,38 +19,29 @@ export const useProjects = () => {
   const { user } = useUser();
   const firestore = getFirestore();
 
-  const projectsQuery = useMemo(
+  const projectsQuery = useMemoFirebase(
     () =>
       user
-        ? query(
-            collection(firestore, 'companies', user.uid, 'projects'),
-            where('isArchived', '==', false)
-          )
-        : null,
-    [user, firestore]
-  );
-
-  const archivedProjectsQuery = useMemo(
-    () =>
-      user
-        ? query(
-            collection(firestore, 'companies', user.uid, 'projects'),
-            where('isArchived', '==', true)
-          )
+        ? collection(firestore, 'companies', user.uid, 'projects')
         : null,
     [user, firestore]
   );
 
   const {
-    data: projects,
-    isLoading: isProjectsLoading,
-    error: projectsError,
+    data: allProjects,
+    isLoading,
+    error,
   } = useCollection<Project>(projectsQuery);
-  const {
-    data: archivedProjects,
-    isLoading: isArchivedLoading,
-    error: archivedError,
-  } = useCollection<Project>(archivedProjectsQuery);
+
+  const projects = useMemo(
+    () => allProjects?.filter((p) => !p.isArchived) || [],
+    [allProjects]
+  );
+
+  const archivedProjects = useMemo(
+    () => allProjects?.filter((p) => p.isArchived) || [],
+    [allProjects]
+  );
 
   const addProject = useCallback(
     (newProjectData: Omit<Project, 'id' | 'companyId' | 'logoUrl'>) => {
@@ -130,13 +119,13 @@ export const useProjects = () => {
   );
 
   return {
-    projects: projects || [],
-    archivedProjects: archivedProjects || [],
+    projects,
+    archivedProjects,
     addProject,
     updateProject,
     archiveProject,
     unarchiveProject,
-    isLoading: isProjectsLoading || isArchivedLoading,
-    error: projectsError || archivedError,
+    isLoading,
+    error,
   };
 };

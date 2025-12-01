@@ -18,6 +18,7 @@ interface ProjectCardProps {
 }
 
 export function ProjectCard({ project }: ProjectCardProps) {
+  console.log('Project data in card:', project);
   const { updateProject, archiveProject } = useProjects();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isCalculating, setIsCalculating] = useState(true);
