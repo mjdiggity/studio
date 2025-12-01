@@ -22,43 +22,39 @@ import { useProjects } from '@/hooks/use-projects';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProjectCard } from '@/components/projects/project-card';
+import { useEffect, useState } from 'react';
 
 
 export default function DashboardPage() {
   const { projects, addProject, isLoading: isProjectsLoading } = useProjects();
+  const [stats, setStats] = useState({
+    totalClaimed: 0,
+    totalRevisedValue: 0,
+    overallPercentage: 0,
+  });
+  const [isCalculating, setIsCalculating] = useState(true);
   
   const totalProjects = projects?.length ?? 0;
   const totalValue =
     projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
 
-  // Calculate stats directly from projects data
-  const { totalClaimed, totalRevisedValue, overallPercentage } = (() => {
-    if (isProjectsLoading || typeof window === 'undefined') {
-      return { totalClaimed: 0, totalRevisedValue: 0, overallPercentage: 0 };
-    }
-  
-    const allClaims = projects.flatMap(p => {
-      const savedClaims = localStorage.getItem(`claims_${p.id}`);
-      return savedClaims ? JSON.parse(savedClaims) : [];
-    });
-  
-    const allVariations = projects.flatMap(p => {
-      const savedVariations = localStorage.getItem(`variations_${p.id}`);
-      return savedVariations ? JSON.parse(savedVariations) : [];
-    });
-  
+  useEffect(() => {
+    if (isProjectsLoading || typeof window === 'undefined') return;
+
     let totalClaimed = 0;
     let totalRevisedValue = 0;
-  
+
     projects.forEach((p) => {
-      const projectClaims = allClaims.filter(
-        (c: any) => c.projectId === p.id && c.status === 'Approved'
-      );
-      const projectVariations = allVariations.filter(
-        (v: any) => v.projectId === p.id && v.status === 'Approved'
-      );
-  
-      const claimedOnProject = projectClaims.reduce((sum: number, claim: any) => {
+      const savedClaims = localStorage.getItem(`claims_${p.id}`);
+      const projectClaims = savedClaims ? JSON.parse(savedClaims) : [];
+      
+      const savedVariations = localStorage.getItem(`variations_${p.id}`);
+      const projectVariations = savedVariations ? JSON.parse(savedVariations) : [];
+
+      const approvedClaims = projectClaims.filter((c: any) => c.status === 'Approved');
+      const approvedVariations = projectVariations.filter((v: any) => v.status === 'Approved');
+      
+      const claimedOnProject = approvedClaims.reduce((sum: number, claim: any) => {
          return (
           sum +
           (claim.claimItems?.reduce(
@@ -67,21 +63,25 @@ export default function DashboardPage() {
           ) || 0)
         );
       }, 0);
-  
-      const variationsValue = projectVariations.reduce(
+
+      const variationsValue = approvedVariations.reduce(
         (sum: number, v: any) => sum + v.value,
         0
       );
-  
+
       totalClaimed += claimedOnProject;
       totalRevisedValue += p.contractTotal + variationsValue;
     });
-  
+
     const overallPercentage =
       totalRevisedValue > 0 ? (totalClaimed / totalRevisedValue) * 100 : 0;
 
-    return { totalClaimed, totalRevisedValue, overallPercentage };
-  })();
+    setStats({ totalClaimed, totalRevisedValue, overallPercentage });
+    setIsCalculating(false);
+  }, [projects, isProjectsLoading]);
+
+
+  const isLoading = isProjectsLoading || isCalculating;
 
   return (
     <div className="flex flex-col gap-8">
@@ -106,7 +106,7 @@ export default function DashboardPage() {
         />
         <StatCard
           title="Claimed To Date"
-          value={isProjectsLoading ? <Skeleton className="h-6 w-24" /> : `$${(totalClaimed / 1000000).toFixed(2)}M`}
+          value={isLoading ? <Skeleton className="h-6 w-24" /> : `$${(stats.totalClaimed / 1000000).toFixed(2)}M`}
           icon={<DollarSign className="h-6 w-6 text-muted-foreground" />}
         />
       </div>
@@ -116,7 +116,7 @@ export default function DashboardPage() {
           <CardTitle className="text-lg">Overall Progress</CardTitle>
         </CardHeader>
         <CardContent className="p-4 pt-0">
-          {isProjectsLoading ? (
+          {isLoading ? (
              <div className="space-y-2">
                 <Skeleton className="h-2 w-full" />
                 <Skeleton className="h-4 w-48" />
@@ -124,11 +124,11 @@ export default function DashboardPage() {
           ) : (
             <>
               <div className="flex items-center gap-4">
-                <Progress value={overallPercentage} className="h-2" />
-                <span className="font-bold text-lg">{`${overallPercentage.toFixed(1)}%`}</span>
+                <Progress value={stats.overallPercentage} className="h-2" />
+                <span className="font-bold text-lg">{`${stats.overallPercentage.toFixed(1)}%`}</span>
               </div>
               <div className="mt-2 text-sm text-muted-foreground">
-                {`$${(totalClaimed / 1000000).toFixed(2)}M of $${(totalRevisedValue / 1000000).toFixed(2)}M Claimed`}
+                {`$${(stats.totalClaimed / 1000000).toFixed(2)}M of $${(stats.totalRevisedValue / 1000000).toFixed(2)}M Claimed`}
               </div>
             </>
           )}
