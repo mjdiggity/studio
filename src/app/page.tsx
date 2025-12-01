@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -35,96 +36,100 @@ import {
 } from '@/components/ui/tooltip';
 import { useClaims } from '@/hooks/use-claims';
 import { useVariations } from '@/hooks/use-variations';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 export default function DashboardPage() {
-  const { projects, addProject, updateProject, archiveProject, isLoading } = useProjects();
+  const { projects, addProject, updateProject, archiveProject, isLoading: isProjectsLoading } = useProjects();
   
-  const allClaims = useMemo(() => {
-    if (isLoading || !projects) return [];
-    return projects.flatMap(p => {
-      // This is a temporary way to access claims from other hooks
-      // In a real app, you might have a global state or context
-      if (typeof window === 'undefined') return [];
-      const savedClaims = localStorage.getItem(`claims_${p.id}`);
-      return savedClaims ? JSON.parse(savedClaims) : [];
-    });
-  }, [projects, isLoading]);
-
-  const allVariations = useMemo(() => {
-    if (isLoading || !projects) return [];
-    return projects.flatMap(p => {
-      if (typeof window === 'undefined') return [];
-      const savedVariations = localStorage.getItem(`variations_${p.id}`);
-      return savedVariations ? JSON.parse(savedVariations) : [];
-    });
-  }, [projects, isLoading]);
+  const [stats, setStats] = useState({
+    totalClaimed: 0,
+    totalRevisedValue: 0,
+    overallPercentage: 0,
+  });
+  const [isCalculating, setIsCalculating] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingProjectId, setUploadingProjectId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (isProjectsLoading) return;
 
-  const { totalClaimed, totalRevisedValue, overallPercentage } =
-    useMemo(() => {
-      let totalClaimed = 0;
-      let totalRevisedValue = 0;
+    const allClaims = projects.flatMap(p => {
+      const savedClaims = localStorage.getItem(`claims_${p.id}`);
+      return savedClaims ? JSON.parse(savedClaims) : [];
+    });
 
-      projects.forEach((p) => {
-        const projectClaims = allClaims.filter(
-          (c) => c.projectId === p.id && c.status === 'Approved'
+    const allVariations = projects.flatMap(p => {
+      const savedVariations = localStorage.getItem(`variations_${p.id}`);
+      return savedVariations ? JSON.parse(savedVariations) : [];
+    });
+
+    let totalClaimed = 0;
+    let totalRevisedValue = 0;
+
+    projects.forEach((p) => {
+      const projectClaims = allClaims.filter(
+        (c: any) => c.projectId === p.id && c.status === 'Approved'
+      );
+      const projectVariations = allVariations.filter(
+        (v: any) => v.projectId === p.id && v.status === 'Approved'
+      );
+
+      const claimedOnProject = projectClaims.reduce((sum: number, claim: any) => {
+         return (
+          sum +
+          (claim.claimItems?.reduce(
+            (itemSum: number, item: any) => itemSum + item.thisPeriod,
+            0
+          ) || 0)
         );
-        const projectVariations = allVariations.filter(
-          (v) => v.projectId === p.id && v.status === 'Approved'
-        );
+      }, 0);
 
-        const claimedOnProject = projectClaims.reduce((sum, claim) => {
-           return (
-            sum +
-            (claim.claimItems?.reduce(
-              (itemSum, item) => itemSum + item.thisPeriod,
-              0
-            ) || 0)
-          );
-        }, 0);
+      const variationsValue = projectVariations.reduce(
+        (sum: number, v: any) => sum + v.value,
+        0
+      );
 
-        const variationsValue = projectVariations.reduce(
-          (sum, v) => sum + v.value,
-          0
-        );
+      totalClaimed += claimedOnProject;
+      totalRevisedValue += p.contractTotal + variationsValue;
+    });
 
-        totalClaimed += claimedOnProject;
-        totalRevisedValue += p.contractTotal + variationsValue;
-      });
+    const overallPercentage =
+      totalRevisedValue > 0 ? (totalClaimed / totalRevisedValue) * 100 : 0;
 
-      const overallPercentage =
-        totalRevisedValue > 0 ? (totalClaimed / totalRevisedValue) * 100 : 0;
-
-      return { totalClaimed, totalRevisedValue, overallPercentage };
-    }, [projects, allClaims, allVariations]);
+    setStats({ totalClaimed, totalRevisedValue, overallPercentage });
+    setIsCalculating(false);
+  }, [projects, isProjectsLoading]);
 
   const getProjectProgress = (projectId: string) => {
+    if (typeof window === 'undefined') {
+        return { claimed: 0, revisedValue: 0, percentage: 0 };
+    }
     const project = projects.find((p) => p.id === projectId);
     if (!project) return { claimed: 0, revisedValue: 0, percentage: 0 };
 
-    const projectClaims = allClaims.filter(
-      (c) => c.projectId === projectId && c.status === 'Approved'
-    );
-    const projectVariations = allVariations.filter(
-      (v) => v.projectId === projectId && v.status === 'Approved'
-    );
+    const savedClaims = localStorage.getItem(`claims_${project.id}`);
+    const projectClaims = savedClaims ? JSON.parse(savedClaims) : [];
+    
+    const savedVariations = localStorage.getItem(`variations_${project.id}`);
+    const projectVariations = savedVariations ? JSON.parse(savedVariations) : [];
 
-    const claimed = projectClaims.reduce((sum, claim) => {
+    const approvedClaims = projectClaims.filter((c: any) => c.status === 'Approved');
+    const approvedVariations = projectVariations.filter((v: any) => v.status === 'Approved');
+
+    const claimed = approvedClaims.reduce((sum: number, claim: any) => {
       return (
         sum +
         (claim.claimItems?.reduce(
-          (itemSum, item) => itemSum + item.thisPeriod,
+          (itemSum: number, item: any) => itemSum + item.thisPeriod,
           0
         ) || 0)
       );
     }, 0);
 
-    const variationsValue = projectVariations.reduce(
-      (sum, v) => sum + v.value,
+    const variationsValue = approvedVariations.reduce(
+      (sum: number, v: any) => sum + v.value,
       0
     );
     const revisedValue = project.contractTotal + variationsValue;
@@ -156,7 +161,7 @@ export default function DashboardPage() {
   const totalValue =
     projects?.reduce((sum, project) => sum + project.contractTotal, 0) ?? 0;
 
-  if (isLoading) {
+  if (isProjectsLoading) {
     return <div>Loading projects...</div>;
   }
 
@@ -178,12 +183,12 @@ export default function DashboardPage() {
         />
         <StatCard
           title="Combined Project Value"
-          value={`$${(totalValue / 1000000).toFixed(2)}M`}
+          value={isCalculating ? <Skeleton className="h-6 w-24" /> : `$${(totalValue / 1000000).toFixed(2)}M`}
           icon={<DollarSign className="h-6 w-6 text-muted-foreground" />}
         />
         <StatCard
           title="Claimed To Date"
-          value={`$${(totalClaimed / 1000000).toFixed(2)}M`}
+          value={isCalculating ? <Skeleton className="h-6 w-24" /> : `$${(stats.totalClaimed / 1000000).toFixed(2)}M`}
           icon={<DollarSign className="h-6 w-6 text-muted-foreground" />}
         />
       </div>
@@ -193,13 +198,22 @@ export default function DashboardPage() {
           <CardTitle className="text-lg">Overall Progress</CardTitle>
         </CardHeader>
         <CardContent className="p-4 pt-0">
-          <div className="flex items-center gap-4">
-            <Progress value={overallPercentage} className="h-2" />
-            <span className="font-bold text-lg">{`${overallPercentage.toFixed(1)}%`}</span>
-          </div>
-           <div className="mt-2 text-sm text-muted-foreground">
-            {`$${(totalClaimed / 1000000).toFixed(2)}M of $${(totalRevisedValue / 1000000).toFixed(2)}M Claimed`}
-          </div>
+          {isCalculating ? (
+             <div className="space-y-2">
+                <Skeleton className="h-2 w-full" />
+                <Skeleton className="h-4 w-48" />
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-4">
+                <Progress value={stats.overallPercentage} className="h-2" />
+                <span className="font-bold text-lg">{`${stats.overallPercentage.toFixed(1)}%`}</span>
+              </div>
+              <div className="mt-2 text-sm text-muted-foreground">
+                {`$${(stats.totalClaimed / 1000000).toFixed(2)}M of $${(stats.totalRevisedValue / 1000000).toFixed(2)}M Claimed`}
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 type StatCardProps = {
   title: string;
-  value: string;
+  value: string | ReactNode;
   icon: ReactNode;
 };
 
