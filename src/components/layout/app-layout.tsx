@@ -16,18 +16,32 @@ import {
   Settings,
   User,
   Archive,
+  LogOut,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Button } from '../ui/button';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useUser, useAuth } from '@/firebase/provider';
+import { signOutUser } from '@/firebase/auth';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const { user } = useUser();
+  const auth = useAuth();
 
   useEffect(() => {
     // This effect runs on the client, where localStorage is available.
@@ -41,6 +55,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       console.error("Failed to parse settings from localStorage", error);
     }
   }, []); // Empty dependency array ensures this runs once on mount
+
+  const handleSignOut = async () => {
+    if (auth) {
+      await signOutUser(auth);
+      router.push('/login');
+    }
+  };
 
   const navItems = [
     { href: '/', icon: <Home />, label: 'Dashboard' },
@@ -88,23 +109,37 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </SidebarContent>
         <SidebarFooter>
-          <div className="flex items-center gap-3 rounded-md p-2 hover:bg-sidebar-accent">
-            <Avatar className="h-9 w-9">
-              <AvatarImage
-                src="https://picsum.photos/seed/user/100/100"
-                alt="User"
-              />
-              <AvatarFallback>
-                <User />
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col text-sm">
-              <span className="font-semibold text-sidebar-foreground">
-                Admin User
-              </span>
-              <span className="text-muted-foreground">admin@edifice.com</span>
-            </div>
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="flex h-auto w-full items-center justify-start gap-3 rounded-md p-2 text-left hover:bg-sidebar-accent">
+                <Avatar className="h-9 w-9">
+                  <AvatarImage
+                    src={user?.photoURL || "https://picsum.photos/seed/user/100/100"}
+                    alt="User"
+                  />
+                  <AvatarFallback>
+                    <User />
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col text-sm truncate">
+                  <span className="font-semibold text-sidebar-foreground">
+                    {user?.displayName || 'Admin User'}
+                  </span>
+                  <span className="text-muted-foreground text-xs">
+                    {user?.email || 'admin@edifice.com'}
+                  </span>
+                </div>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56 mb-2" side="top" align="start">
+              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleSignOut}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>

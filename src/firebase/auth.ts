@@ -5,6 +5,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   UserCredential,
+  signOut,
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -51,21 +52,17 @@ export async function initiateEmailSignUp(
     },
   };
 
-  // The setDoc operation is now awaited to ensure it completes
-  // before any other data fetches can occur.
-  try {
-    await setDoc(companyRef, newCompany);
-  } catch (serverError) {
-    // If company creation fails, we emit a contextual error for debugging
-    const contextualError = new FirestorePermissionError({
-      path: companyRef.path,
-      operation: 'create',
-      requestResourceData: newCompany,
-    });
-    errorEmitter.emit('permission-error', contextualError);
-    // Also re-throw this so the UI can know the full signup process failed
-    throw contextualError;
-  }
+  setDoc(companyRef, newCompany, { merge: true }).catch(
+    (serverError: any) => {
+      // If company creation fails, we emit a contextual error for debugging
+      const contextualError = new FirestorePermissionError({
+        path: companyRef.path,
+        operation: 'create',
+        requestResourceData: newCompany,
+      });
+      errorEmitter.emit('permission-error', contextualError);
+    }
+  );
 }
 
 /** Initiate email/password sign-in (non-blocking). */
@@ -84,4 +81,13 @@ export function initiateEmailSignIn(
         reject(error);
       });
   });
+}
+
+/** Signs the user out. */
+export async function signOutUser(auth: Auth): Promise<void> {
+  try {
+    await signOut(auth);
+  } catch (error) {
+    console.error("Error signing out: ", error);
+  }
 }
