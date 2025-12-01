@@ -1,79 +1,256 @@
 rules_version = '2';
+
+/**
+ * @file firestore.rules
+ * @description Firestore security rules for the EDIFICE construction management application.
+ *
+ * ## Core Philosophy
+ * This ruleset enforces a strict, role-based access control (RBAC) model centered around 'Companies'.
+ * All data for projects, claims, variations, etc., is nested under a parent company. A user's
+ * ability to read or write any data is determined by their membership and role within that
+ * specific company. The default security posture is to deny all access, granting permissions
+ * only to authenticated users who are explicitly listed as members of a company.
+ *
+ * ## Data Structure
+ * The data is organized hierarchically: `/companies/{companyId}` is the root for all related data.
+ * All other entities like projects, claims, and variations are stored in subcollections, for example:
+ * `/companies/{companyId}/projects/{projectId}/claims/{claimId}`.
+ * This structure provides clear, path-based ownership for all application data.
+ *
+ * ## Key Security Decisions
+ * - **Company-Scoped Access**: All access is controlled by a `members` map on the `/companies/{companyId}`
+ *   document. Users must be in this map to access any of the company's data.
+ * - **Role-Based Permissions**: Two roles are assumed: 'admin' and 'member'. Admins can manage the company
+ *   document and its members, while members have read/write access to the company's projects and related data.
+ * - **No Public Data**: All collections require authentication and company membership. There is no publicly
+ *   readable or writable data.
+ * - **No Company Listing**: Users cannot list all companies in the database to prevent data leakage.
+ * - **Restricted Company Creation/Deletion**: Companies are assumed to be created and deleted via a trusted
+ *   backend process, not directly by clients. This prevents users from creating unauthorized company spaces.
+ *
+ * ## Denormalization for Authorization
+ * To enable efficient and secure rules, this model relies on a single denormalized field on the `Company` document:
+ * a `members` map. This map should store user UIDs as keys and their roles as values (e.g., `{ members: { 'user_abc': 'admin', 'user_xyz': 'member' } }`).
+ * Rules for deeply nested subcollections use a `get()` call to check this map on the parent company document,
+ * avoiding the need to copy membership data onto every single project or claim document.
+ *
+ * ## Structural Segregation
+ * The data model naturally segregates data by type into distinct collections (e.g., `projects`, `claims`, `variations`).
+ * This ensures that a single, clear security rule applies to all documents of the same type within a company,
+ * simplifying rule logic and enhancing security.
+ */
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * Core Philosophy: This ruleset enforces a simple, single-user security model where each
-     * user owns their own data. All data is organized under a `/companies/{userId}` path, where
-     * the `userId` must match the authenticated user's UID.
-     *
-     * Key Security Decisions:
-     * - Access is user-based. A user can only access data under their own UID.
-     * - This eliminates the need for complex role checks or `get()` calls within rules,
-     *   making them faster and more reliable.
-     * - Listing all companies is disallowed to maintain privacy between users.
-     */
-
-    // =====================================================================
+    //================================================================================
     // Helper Functions
-    // =====================================================================
+    //================================================================================
 
     /**
-     * Checks if the user is authenticated.
+     * Checks if the current user is authenticated.
      */
     function isSignedIn() {
       return request.auth != null;
     }
 
     /**
-     * Checks if the currently authenticated user owns the data they are trying to access.
-     * This is the primary function for granting access.
+     * Retrieves the company document data for a given companyId.
+     * Caches the result per request.
      */
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+    function getCompanyData(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)).data;
     }
 
-    // =====================================================================
-    // Collection Rules
-    // =====================================================================
+    /**
+     * Checks if the authenticated user is a member of the specified company.
+     * A user is a member if their UID exists as a key in the company's `members` map.
+     */
+    function isCompanyMember(companyId) {
+      return isSignedIn() && request.auth.uid in getCompanyData(companyId).members;
+    }
 
     /**
-     * @description Manages company profiles. A user can only create, read, update, or delete their own company document.
+     * Checks if the authenticated user is an 'admin' of the specified company.
+     */
+    function isCompanyAdmin(companyId) {
+      return isSignedIn() && getCompanyData(companyId).members[request.auth.uid] == 'admin';
+    }
+
+    // --- Relational Integrity Helpers ---
+
+    /**
+     * On create, validates that the incoming document's `companyId` field
+     * matches the `companyId` from the document path.
+     */
+    function hasValidCompanyIdOnCreate(companyId) {
+      return request.resource.data.companyId == companyId;
+    }
+
+    /**
+     * On update, ensures the `companyId` field is immutable.
+     */
+    function isCompanyIdImmutable() {
+      return request.resource.data.companyId == resource.data.companyId;
+    }
+
+    /**
+     * On create, validates that the incoming document's `projectId` field
+     * matches the `projectId` from the document path.
+     */
+    function hasValidProjectIdOnCreate(projectId) {
+      return request.resource.data.projectId == projectId;
+    }
+
+    /**
+     * On update, ensures the `projectId` field is immutable.
+     */
+    function isProjectIdImmutable() {
+      return request.resource.data.projectId == resource.data.projectId;
+    }
+    
+    /**
+     * On create, validates that the incoming document's `claimId` field
+     * matches the `claimId` from the document path.
+     */
+    function hasValidClaimIdOnCreate(claimId) {
+      return request.resource.data.claimId == claimId;
+    }
+
+    /**
+     * On update, ensures the `claimId` field is immutable.
+     */
+    function isClaimIdImmutable() {
+      return request.resource.data.claimId == resource.data.claimId;
+    }
+
+
+    //================================================================================
+    // Collection Rules
+    //================================================================================
+
+    /**
+     * @description Manages Company documents. Only members can read, and only admins can update.
      * @path /companies/{companyId}
-     * @allow (get) An authenticated user reads their own company document.
-     * @deny (list) A user tries to get a list of all companies.
-     * @deny (get) A user tries to read another user's company document.
+     * @allow A company 'admin' (auth.uid = 'admin_user') updates the company's name. (update)
+     * @deny A regular company 'member' tries to change the company's settings. (update)
+     * @deny An unauthenticated user tries to read a company document. (get)
+     * @principle Enforces role-based permissions for high-level resource management.
      */
     match /companies/{companyId} {
-      allow get, update, delete: if isOwner(companyId);
+      allow get: if isCompanyMember(companyId);
       allow list: if false;
-      allow create: if isOwner(companyId) && request.resource.data.id == companyId;
+      allow create: if false;
+      allow update: if isCompanyAdmin(companyId) && resource != null;
+      allow delete: if false;
+    }
 
-      /**
-       * @description Manages resources (projects, claims, etc.) for a company. Access is granted if the user owns the parent company.
-       * @path /companies/{companyId}/{collection}/{docId}
-       * @allow (list) A user lists all projects within their own company.
-       * @deny (create) A user tries to create a project in another user's company.
-       */
-      match /{collection}/{docId} {
-        allow read, write: if isOwner(companyId);
-      }
+    /**
+     * @description Manages Project documents within a Company. Company members can read and manage projects.
+     * @path /companies/{companyId}/projects/{projectId}
+     * @allow A member of company 'acme' (auth.uid = 'member_user') creates a new project document. (create)
+     * @deny A user who is not a member of company 'acme' tries to list its projects. (list)
+     * @deny A member tries to change the `companyId` field on an existing project. (update)
+     * @principle Access is inherited from parent resource membership, ensuring data is company-scoped.
+     */
+    match /companies/{companyId}/projects/{projectId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && hasValidCompanyIdOnCreate(companyId);
+      allow update: if isCompanyMember(companyId) && resource != null && isCompanyIdImmutable();
+      allow delete: if isCompanyMember(companyId) && resource != null;
+    }
 
-       /**
-       * @description Manages nested resources (claimItems, etc.). Access is granted if the user owns the grandparent company.
-       * @path /companies/{companyId}/projects/{projectId}/{collection}/{docId}
-       */
-      match /projects/{projectId}/{collection}/{docId} {
-         allow read, write: if isOwner(companyId);
+    /**
+     * @description Manages Claim documents for a Project. Company members can read and manage claims.
+     * @path /companies/{companyId}/projects/{projectId}/claims/{claimId}
+     * @allow A member of company 'acme' (auth.uid = 'member_user') reads a claim document. (get)
+     * @deny A user who is not a member of company 'acme' tries to create a claim. (create)
+     * @deny A member tries to update a claim to point to a different project. (update)
+     * @principle Access is inherited from parent resource membership, ensuring data is company-scoped.
+     */
+    match /companies/{companyId}/projects/{projectId}/claims/{claimId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && hasValidProjectIdOnCreate(projectId);
+      allow update: if isCompanyMember(companyId) && resource != null && isProjectIdImmutable();
+      allow delete: if isCompanyMember(companyId) && resource != null;
+    }
+    
+    /**
+     * @description Manages ClaimItem documents for a Claim. Company members can read and manage claim items.
+     * @path /companies/{companyId}/projects/{projectId}/claims/{claimId}/claimItems/{claimItemId}
+     * @allow A member of company 'acme' (auth.uid = 'member_user') creates a new claim item. (create)
+     * @deny A user who is not a member of company 'acme' tries to delete a claim item. (delete)
+     * @deny A member tries to change the `claimId` of an existing claim item. (update)
+     * @principle Access is inherited from parent resource membership, ensuring data is company-scoped.
+     */
+    match /companies/{companyId}/projects/{projectId}/claims/{claimId}/claimItems/{claimItemId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && hasValidClaimIdOnCreate(claimId);
+      allow update: if isCompanyMember(companyId) && resource != null && isClaimIdImmutable();
+      allow delete: if isCompanyMember(companyId) && resource != null;
+    }
 
-         /**
-         * @description Manages deeply nested resources. Access is granted if the user owns the ancestor company.
-         * @path /companies/{companyId}/projects/{projectId}/claims/{claimId}/{collection}/{docId}
-         */
-         match /claims/{claimId}/{collection}/{docId} {
-            allow read, write: if isOwner(companyId);
-         }
-      }
+    /**
+     * @description Manages Variation documents for a Project. Company members can read and manage variations.
+     * @path /companies/{companyId}/projects/{projectId}/variations/{variationId}
+     * @allow A member of company 'acme' (auth.uid = 'member_user') lists all variations for a project. (list)
+     * @deny A user who is not a member of company 'acme' tries to read a variation. (get)
+     * @deny A member tries to update a variation to point to a different project. (update)
+     * @principle Access is inherited from parent resource membership, ensuring data is company-scoped.
+     */
+    match /companies/{companyId}/projects/{projectId}/variations/{variationId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && hasValidProjectIdOnCreate(projectId);
+      allow update: if isCompanyMember(companyId) && resource != null && isProjectIdImmutable();
+      allow delete: if isCompanyMember(companyId) && resource != null;
+    }
+
+    /**
+     * @description Manages ScheduleItem documents for a Project. Company members can read and manage schedule items.
+     * @path /companies/{companyId}/projects/{projectId}/scheduleItems/{scheduleItemId}
+     * @allow A member of company 'acme' (auth.uid = 'member_user') updates a schedule item's progress. (update)
+     * @deny A user who is not a member of company 'acme' tries to create a schedule item. (create)
+     * @principle Access is inherited from parent resource membership, ensuring data is company-scoped.
+     */
+    match /companies/{companyId}/projects/{projectId}/scheduleItems/{scheduleItemId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && hasValidProjectIdOnCreate(projectId);
+      allow update: if isCompanyMember(companyId) && resource != null && isProjectIdImmutable();
+      allow delete: if isCompanyMember(companyId) && resource != null;
+    }
+
+    /**
+     * @description Manages RequestForInformation (RFI) documents for a Project. Company members can read and manage RFIs.
+     * @path /companies/{companyId}/projects/{projectId}/requestsForInformation/{rfiId}
+     * @allow A member of company 'acme' (auth.uid = 'member_user') creates a new RFI. (create)
+     * @deny A user who is not a member of company 'acme' tries to list RFIs. (list)
+     * @principle Access is inherited from parent resource membership, ensuring data is company-scoped.
+     */
+    match /companies/{companyId}/projects/{projectId}/requestsForInformation/{rfiId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && hasValidProjectIdOnCreate(projectId);
+      allow update: if isCompanyMember(companyId) && resource != null && isProjectIdImmutable();
+      allow delete: if isCompanyMember(companyId) && resource != null;
+    }
+
+    /**
+     * @description Manages ExtensionOfTime (EOT) documents for a Project. Company members can read and manage EOTs.
+     * @path /companies/{companyId}/projects/{projectId}/extensionsOfTime/{eotId}
+     * @allow A member of company 'acme' (auth.uid = 'member_user') deletes an EOT request. (delete)
+     * @deny A user who is not a member of company 'acme' tries to read an EOT. (get)
+     * @principle Access is inherited from parent resource membership, ensuring data is company-scoped.
+     */
+    match /companies/{companyId}/projects/{projectId}/extensionsOfTime/{eotId} {
+      allow get: if isCompanyMember(companyId);
+      allow list: if isCompanyMember(companyId);
+      allow create: if isCompanyMember(companyId) && hasValidProjectIdOnCreate(projectId);
+      allow update: if isCompanyMember(companyId) && resource != null && isProjectIdImmutable();
+      allow delete: if isCompanyMember(companyId) && resource != null;
     }
   }
 }
