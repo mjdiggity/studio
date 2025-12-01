@@ -55,7 +55,7 @@ export const useProjects = () => {
   } = useCollection<Project>(archivedProjectsQuery);
 
   const addProject = useCallback(
-    async (newProjectData: Omit<Project, 'id' | 'companyId' | 'logoUrl'>) => {
+    (newProjectData: Omit<Project, 'id' | 'companyId' | 'logoUrl'>) => {
       if (!user) {
         console.error('Cannot add project: user not logged in.');
         return;
@@ -73,12 +73,8 @@ export const useProjects = () => {
         logoUrl: `https://picsum.photos/seed/${Date.now()}/600/400`,
       };
       
-      try {
-        const docRef = await addDoc(projectsCollection, projectToAdd);
-        // Now update the document with its own ID
-        await updateDoc(docRef, { id: docRef.id });
-      } catch (err) {
-        errorEmitter.emit(
+      addDoc(projectsCollection, projectToAdd).catch(err => {
+         errorEmitter.emit(
           'permission-error',
           new FirestorePermissionError({
             path: projectsCollection.path,
@@ -86,7 +82,7 @@ export const useProjects = () => {
             requestResourceData: projectToAdd,
           })
         );
-      }
+      });
     },
     [user, firestore]
   );
