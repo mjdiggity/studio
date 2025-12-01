@@ -1,90 +1,98 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { Variation } from '@/lib/types';
+import { useUser } from '@/firebase';
+import {
+  addDoc,
+  collection,
+  getFirestore,
+  updateDoc,
+  doc,
+  Query,
+} from 'firebase/firestore';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { useMemoFirebase } from '@/firebase/provider';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
-type VariationStore = {
-  [projectId: string]: Variation[];
-};
-
-const variationMemoryState: VariationStore = {};
-const listeners: Set<() => void> = new Set();
-
-const notifyListeners = () => {
-  listeners.forEach(listener => listener());
-};
-
-const updateAndPersistVariations = (projectId: string, variations: Variation[]) => {
-  variationMemoryState[projectId] = variations;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(`variations_${projectId}`, JSON.stringify(variations));
-    } catch (error) {
-      console.error('Error saving variations to localStorage', error);
-    }
-  }
-  notifyListeners();
-};
 
 export const useVariations = (projectId: string) => {
-  const [variations, setVariations] = useState<Variation[]>(() => {
-    if (variationMemoryState[projectId]) return variationMemoryState[projectId];
-    if (typeof window !== 'undefined') {
-      try {
-        const savedItems = localStorage.getItem(`variations_${projectId}`);
-        const loadedVariations = savedItems ? JSON.parse(savedItems) : [];
-        variationMemoryState[projectId] = loadedVariations;
-        return loadedVariations;
-      } catch (error) {
-        console.error('Error reading variations from localStorage', error);
-        return [];
+  const { user, isUserLoading: isAuthLoading } = useUser();
+
+  const variationsQuery = useMemoFirebase(() => {
+    if (!user || !projectId) return null;
+    return collection(
+      getFirestore(),
+      'companies',
+      user.uid,
+      'projects',
+      projectId,
+      'variations'
+    ) as Query<Variation>;
+  }, [user, projectId]);
+
+  const {
+    data: variations,
+    isLoading: isVariationsLoading,
+    error,
+  } = useCollection<Variation>(variationsQuery);
+
+  const addVariation = useCallback(
+    (newVariationData: Omit<Variation, 'id' | 'projectId'>) => {
+      if (!user || !projectId) {
+        console.error('User or project not available to add a variation.');
+        return;
       }
-    }
-    return [];
-  });
-  const [isLoading, setIsLoading] = useState(true);
+      const companyId = user.uid;
+      const variationsCollection = collection(
+        getFirestore(),
+        'companies',
+        companyId,
+        'projects',
+        projectId,
+        'variations'
+      );
+      
+      const variationToAdd = {
+        ...newVariationData,
+        projectId,
+      };
 
-  useEffect(() => {
-    setIsLoading(false);
-    const listener = () => {
-      setVariations(variationMemoryState[projectId] || []);
-    };
-    listeners.add(listener);
+      addDoc(variationsCollection, variationToAdd)
+        .catch(serverError => {
+            const contextualError = new FirestorePermissionError({
+                path: variationsCollection.path,
+                operation: 'create',
+                requestResourceData: variationToAdd,
+            });
+            errorEmitter.emit('permission-error', contextualError);
+        });
+    },
+    [user, projectId]
+  );
 
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === `variations_${projectId}`) {
-        try {
-          const savedItems = localStorage.getItem(`variations_${projectId}`);
-          const newVariations = savedItems ? JSON.parse(savedItems) : [];
-          variationMemoryState[projectId] = newVariations;
-          listener();
-        } catch (error) {
-          console.error('Error reading variations from storage event', error);
-        }
+  const updateVariation = useCallback(
+    (variationId: string, updatedData: Partial<Variation>) => {
+       if (!user || !projectId) {
+        console.error('User or project not available to update a variation.');
+        return;
       }
-    };
-    window.addEventListener('storage', handleStorageChange);
-
-    return () => {
-      listeners.delete(listener);
-      window.removeEventListener('storage', handleStorageChange);
-    };
-  }, [projectId]);
-
-  const addVariation = useCallback((newVariationData: Omit<Variation, 'id' | 'projectId'>) => {
-    const currentVariations = variationMemoryState[projectId] || [];
-    const variationToAdd = { ...newVariationData, id: `var-${Date.now()}`, projectId };
-    updateAndPersistVariations(projectId, [...currentVariations, variationToAdd]);
-  }, [projectId]);
-
-  const updateVariation = useCallback((variationId: string, updates: Partial<Variation>) => {
-    const currentVariations = variationMemoryState[projectId] || [];
-    const updatedVariations = currentVariations.map((variation) =>
-      variation.id === variationId ? { ...variation, ...updates } : variation
-    );
-    updateAndPersistVariations(projectId, updatedVariations);
-  }, [projectId]);
+      const variationRef = doc(getFirestore(), 'companies', user.uid, 'projects', projectId, 'variations', variationId);
+      
+      updateDoc(variationRef, updatedData)
+        .catch(serverError => {
+            const contextualError = new FirestorePermissionError({
+                path: variationRef.path,
+                operation: 'update',
+                requestResourceData: updatedData,
+            });
+            errorEmitter.emit('permission-error', contextualError);
+        });
+    },
+    [user, projectId]
+  );
 
 
-  return { variations, addVariation, updateVariation, isLoading };
+  return { variations: variations || [], addVariation, updateVariation, isLoading: isAuthLoading || isVariationsLoading, error };
 };
