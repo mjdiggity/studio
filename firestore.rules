@@ -7,39 +7,23 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function getCompanyData(companyId) {
-      return get(/databases/$(database)/documents/companies/$(companyId)).data;
-    }
-
+    // A user is a member of their own company if their UID matches the companyId.
     function isCompanyMember(companyId) {
-      let userRole = getCompanyData(companyId).members[request.auth.uid];
-      return isSignedIn() && (userRole == 'owner' || userRole == 'admin' || userRole == 'member');
-    }
-
-    function isCompanyAdmin(companyId) {
-       let userRole = getCompanyData(companyId).members[request.auth.uid];
-      return isSignedIn() && (userRole == 'owner' || userRole == 'admin');
+      return isSignedIn() && request.auth.uid == companyId;
     }
     
-    function hasValidCompanyIdOnCreate(companyId) {
-      return request.resource.data.companyId == companyId;
-    }
-
     match /companies/{companyId} {
-      allow get: if isSignedIn() && request.auth.uid == companyId;
+      // A user can get their own company document.
+      allow get: if isCompanyMember(companyId);
+
+      // Nobody can list all companies, update the company doc directly (for now), or delete it.
       allow list: if false; 
       allow create: if false;
-      allow update: if isCompanyAdmin(companyId);
+      allow update: if false;
       allow delete: if false;
       
-      match /projects/{projectId} {
-        allow get: if isCompanyMember(companyId);
-        allow list: if isCompanyMember(companyId);
-        allow create: if isCompanyMember(companyId) && hasValidCompanyIdOnCreate(companyId);
-        allow update: if isCompanyMember(companyId);
-        allow delete: if isCompanyMember(companyId);
-      }
-      
+      // This single rule grants access to all subcollections (projects, claims, etc.)
+      // if the user's ID matches the companyId in the path. This is secure and efficient.
       match /{path=**} {
         allow read, write: if isCompanyMember(companyId);
       }
