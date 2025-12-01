@@ -8,6 +8,7 @@ export interface Project {
   contractTotal: number;
   logoUrl?: string;
   companyId: string;
+  isArchived?: boolean;
 }
 
 export interface Variation {

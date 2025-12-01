@@ -4,7 +4,7 @@ import { EditProjectForm } from './edit-project-form';
 
 type ProjectHeaderProps = {
   project: Project;
-  onProjectUpdated: (updatedProject: Project) => void;
+  onProjectUpdated: (projectId: string, updates: Partial<Project>) => void;
 };
 
 export function ProjectHeader({ project, onProjectUpdated }: ProjectHeaderProps) {

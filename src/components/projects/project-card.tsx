@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -21,7 +20,6 @@ interface ProjectCardProps {
 export function ProjectCard({ project }: ProjectCardProps) {
   const { updateProject, archiveProject } = useProjects();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploadingProjectId, setUploadingProjectId] = useState<string | null>(null);
   const [isCalculating, setIsCalculating] = useState(true);
   const [stats, setStats] = useState({
     claimed: 0,
@@ -30,6 +28,8 @@ export function ProjectCard({ project }: ProjectCardProps) {
   });
 
   useEffect(() => {
+    // This logic remains client-side as it depends on localStorage which is not part of this refactor
+    // A future refactor would move claims and variations to Firestore as well
     if (typeof window === 'undefined') {
         setIsCalculating(false);
         return;
@@ -71,14 +71,13 @@ export function ProjectCard({ project }: ProjectCardProps) {
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        updateProject({ ...project, logoUrl: reader.result as string });
+        updateProject(project.id, { logoUrl: reader.result as string });
       };
       reader.readAsDataURL(file);
     }
   };
 
   const triggerFileUpload = () => {
-    setUploadingProjectId(project.id);
     fileInputRef.current?.click();
   };
 
@@ -165,11 +164,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
         ref={fileInputRef}
         className="hidden"
         accept="image/*"
-        onChange={(e) => {
-          if (uploadingProjectId) {
-            handleImageUpload(e);
-          }
-        }}
+        onChange={handleImageUpload}
       />
     </>
   );

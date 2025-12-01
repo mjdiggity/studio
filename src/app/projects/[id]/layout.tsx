@@ -4,8 +4,10 @@ import { ProjectHeader } from '@/components/projects/project-header';
 import { ProjectNav } from '@/components/projects/project-nav';
 import { notFound, useParams } from 'next/navigation';
 import type { Project } from '@/lib/types';
-import { useEffect, useState, useMemo } from 'react';
 import { useProjects } from '@/hooks/use-projects';
+import { useDoc } from '@/firebase/firestore/use-doc';
+import { useUser, useMemoFirebase as useMemo } from '@/firebase/provider';
+import { doc, getFirestore } from 'firebase/firestore';
 
 export default function ProjectLayout({
   children,
@@ -14,14 +16,22 @@ export default function ProjectLayout({
 }) {
   const params = useParams();
   const projectId = params.id as string;
+  const { user, isUserLoading } = useUser();
+  const firestore = getFirestore();
   
-  const { projects, updateProject, isLoading } = useProjects();
+  const { updateProject } = useProjects();
 
-  const project = useMemo(() => {
-    return projects.find((p) => p.id === projectId);
-  }, [projects, projectId]);
+  const projectRef = useMemo(
+    () =>
+      !isUserLoading && user
+        ? doc(firestore, 'companies', user.uid, 'projects', projectId)
+        : null,
+    [firestore, user, isUserLoading, projectId]
+  );
+  
+  const { data: project, isLoading: isProjectLoading } = useDoc<Project>(projectRef);
 
-  if (isLoading) {
+  if (isProjectLoading || isUserLoading) {
     return <div>Loading project...</div>;
   }
 

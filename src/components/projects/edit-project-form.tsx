@@ -45,7 +45,7 @@ type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
 type EditProjectFormProps = {
     project: Project;
-    onProjectUpdated: (project: Project) => void;
+    onProjectUpdated: (projectId: string, updates: Partial<Project>) => void;
 };
 
 
@@ -70,10 +70,7 @@ export function EditProjectForm({ project, onProjectUpdated }: EditProjectFormPr
 
 
   const onSubmit = (values: ProjectFormValues) => {
-    onProjectUpdated({
-        ...project,
-        ...values
-    });
+    onProjectUpdated(project.id, values);
     
     toast({
       title: 'Project Updated',
