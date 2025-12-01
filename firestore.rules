@@ -20,7 +20,7 @@ rules_version = '2';
  * ## Key Security Decisions
  * - **Company-Scoped Access**: All access is controlled by a `members` map on the `/companies/{companyId}`
  *   document. Users must be in this map to access any of the company's data.
- * - **Role-Based Permissions**: Two roles are assumed: 'admin' and 'member'. Admins can manage the company
+ * - **Role-Based Permissions**: Roles can be 'owner', 'admin', or 'member'. Owners/Admins can manage the company
  *   document and its members, while members have read/write access to the company's projects and related data.
  * - **No Public Data**: All collections require authentication and company membership. There is no publicly
  *   readable or writable data.
@@ -30,7 +30,7 @@ rules_version = '2';
  *
  * ## Denormalization for Authorization
  * To enable efficient and secure rules, this model relies on a single denormalized field on the `Company` document:
- * a `members` map. This map should store user UIDs as keys and their roles as values (e.g., `{ members: { 'user_abc': 'admin', 'user_xyz': 'member' } }`).
+ * a `members` map. This map should store user UIDs as keys and their roles as values (e.g., `{ members: { 'user_abc': 'owner', 'user_xyz': 'member' } }`).
  * Rules for deeply nested subcollections use a `get()` call to check this map on the parent company document,
  * avoiding the need to copy membership data onto every single project or claim document.
  *
@@ -63,17 +63,19 @@ service cloud.firestore {
 
     /**
      * Checks if the authenticated user is a member of the specified company.
-     * A user is a member if their UID exists as a key in the company's `members` map.
+     * A user is a member if their UID is a key in the company's `members` map with a valid role.
      */
     function isCompanyMember(companyId) {
-      return isSignedIn() && request.auth.uid in getCompanyData(companyId).members;
+      let userRole = getCompanyData(companyId).members[request.auth.uid];
+      return isSignedIn() && (userRole == 'owner' || userRole == 'admin' || userRole == 'member');
     }
 
     /**
-     * Checks if the authenticated user is an 'admin' of the specified company.
+     * Checks if the authenticated user is an 'admin' or 'owner' of the specified company.
      */
     function isCompanyAdmin(companyId) {
-      return isSignedIn() && getCompanyData(companyId).members[request.auth.uid] == 'admin';
+       let userRole = getCompanyData(companyId).members[request.auth.uid];
+      return isSignedIn() && (userRole == 'owner' || userRole == 'admin');
     }
 
     // --- Relational Integrity Helpers ---
@@ -129,7 +131,7 @@ service cloud.firestore {
     //================================================================================
 
     /**
-     * @description Manages Company documents. Only members can read, and only admins can update.
+     * @description Manages Company documents. Only members can read, and only admins/owners can update.
      * @path /companies/{companyId}
      * @allow A company 'admin' (auth.uid = 'admin_user') updates the company's name. (update)
      * @deny A regular company 'member' tries to change the company's settings. (update)
