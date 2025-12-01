@@ -44,13 +44,12 @@ type ClaimFormValues = z.infer<typeof claimFormSchema>;
 
 type AddClaimFormProps = {
   children: React.ReactNode;
-  onClaimAdded: (claim: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems'>) => Claim;
+  onClaimAdded: (claim: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems'>) => Promise<Claim | null>;
   projectId: string;
   isDisabled?: boolean;
-  claims: Claim[];
 };
 
-export function AddClaimForm({ children, onClaimAdded, projectId, isDisabled, claims }: AddClaimFormProps) {
+export function AddClaimForm({ children, onClaimAdded, projectId, isDisabled }: AddClaimFormProps) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
@@ -65,7 +64,7 @@ export function AddClaimForm({ children, onClaimAdded, projectId, isDisabled, cl
     },
   });
 
-  const onSubmit = (values: ClaimFormValues) => {
+  const onSubmit = async (values: ClaimFormValues) => {
     if (isDisabled) {
         toast({
             variant: "destructive",
@@ -74,17 +73,25 @@ export function AddClaimForm({ children, onClaimAdded, projectId, isDisabled, cl
         });
         return;
     }
-    const newClaim = onClaimAdded(values);
+    const newClaim = await onClaimAdded(values);
 
-    toast({
-      title: 'Claim Created',
-      description: `A new draft claim has been created. Please enter the claim details.`,
-    });
+    if (newClaim) {
+        toast({
+          title: 'Claim Created',
+          description: `A new draft claim has been created. Please enter the claim details.`,
+        });
 
-    form.reset();
-    setOpen(false);
+        form.reset();
+        setOpen(false);
 
-    router.push(`/projects/${projectId}/claims/${newClaim.id}`);
+        router.push(`/projects/${projectId}/claims/${newClaim.id}`);
+    } else {
+         toast({
+            variant: "destructive",
+            title: "Failed to Create Claim",
+            description: "There was an error creating the claim. Please try again.",
+        });
+    }
   };
 
   return (

@@ -112,7 +112,7 @@ export default function ProjectClaimsPage() {
                 SOV Settings
               </Button>
           </SovSettingsDialog>
-          <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim} claims={projectClaims}>
+          <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim}>
             <Button disabled={hasDraftClaim}>
               <PlusCircle className="mr-2 h-4 w-4" />
               New Claim
@@ -205,7 +205,7 @@ export default function ProjectClaimsPage() {
             <p className="mb-4 mt-2 text-sm text-muted-foreground">
               Get started by creating your first progress claim.
             </p>
-            <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim} claims={projectClaims}>
+            <AddClaimForm onClaimAdded={handleAddClaim} projectId={projectId} isDisabled={hasDraftClaim}>
               <Button disabled={hasDraftClaim}>
                 <PlusCircle className="mr-2 h-4 w-4" /> New Claim
               </Button>

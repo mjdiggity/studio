@@ -1,106 +1,127 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { Claim } from '@/lib/types';
-
-type ClaimStore = {
-  [projectId: string]: Claim[];
-};
-
-const claimMemoryState: ClaimStore = {};
-const listeners: Set<() => void> = new Set();
-
-const notifyListeners = () => {
-  listeners.forEach(listener => listener());
-};
-
-const updateAndPersistClaims = (projectId: string, claims: Claim[]) => {
-  claimMemoryState[projectId] = claims;
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(`claims_${projectId}`, JSON.stringify(claims));
-    } catch (error) {
-      console.error('Error saving claims to localStorage', error);
-    }
-  }
-  notifyListeners();
-};
-
+import { useUser } from '@/firebase';
+import {
+  addDoc,
+  collection,
+  getFirestore,
+  updateDoc,
+  doc,
+  deleteDoc,
+  Query,
+} from 'firebase/firestore';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { useMemoFirebase } from '@/firebase/provider';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export const useClaims = (projectId: string) => {
-  const [claims, setClaims] = useState<Claim[]>(() => {
-    if (claimMemoryState[projectId]) {
-      return claimMemoryState[projectId];
-    }
-    if (typeof window !== 'undefined') {
-      try {
-        const savedItems = localStorage.getItem(`claims_${projectId}`);
-        const loadedClaims = savedItems ? JSON.parse(savedItems) : [];
-        claimMemoryState[projectId] = loadedClaims;
-        return loadedClaims;
-      } catch (error) {
-        console.error('Error reading claims from localStorage', error);
-        return [];
-      }
-    }
-    return [];
-  });
-  const [isLoading, setIsLoading] = useState(true);
+  const { user, isUserLoading: isAuthLoading } = useUser();
 
-  useEffect(() => {
-    setIsLoading(false); // No async op, so set loading to false quickly
-    const listener = () => {
-      setClaims(claimMemoryState[projectId] || []);
-    };
-    listeners.add(listener);
-    
-    // Also listen for cross-tab changes
-    const handleStorageChange = (e: StorageEvent) => {
-        if (e.key === `claims_${projectId}`) {
-            const savedItems = localStorage.getItem(`claims_${projectId}`);
-            const newClaims = savedItems ? JSON.parse(savedItems) : [];
-            claimMemoryState[projectId] = newClaims;
-            listener();
+  const claimsQuery = useMemoFirebase(() => {
+    if (!user || !projectId) return null;
+    return collection(
+      getFirestore(),
+      'companies',
+      user.uid,
+      'projects',
+      projectId,
+      'claims'
+    ) as Query<Claim>;
+  }, [user, projectId]);
+
+  const {
+    data: claims,
+    isLoading: isClaimsLoading,
+    error,
+  } = useCollection<Claim>(claimsQuery);
+
+  const addClaim = useCallback(
+    (newClaimData: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems'>): Promise<Claim | null> => {
+      return new Promise(async (resolve) => {
+        if (!user || !projectId) {
+          console.error('User or project not available to add a claim.');
+          resolve(null);
+          return;
         }
-    };
-    window.addEventListener('storage', handleStorageChange);
 
-    return () => {
-      listeners.delete(listener);
-      window.removeEventListener('storage', handleStorageChange);
-    };
-  }, [projectId]);
+        const claimsCollection = collection(
+          getFirestore(),
+          'companies',
+          user.uid,
+          'projects',
+          projectId,
+          'claims'
+        );
 
-  const addClaim = useCallback((newClaimData: Omit<Claim, 'id' | 'projectId' | 'claimNo' | 'status' | 'claimItems'>): Claim => {
-    const currentClaims = claimMemoryState[projectId] || [];
-    const newClaim: Claim = {
-      ...newClaimData,
-      id: `claim-${Date.now()}`,
-      projectId: projectId,
-      claimNo: (currentClaims.length > 0 ? Math.max(...currentClaims.map(c => c.claimNo)) : 0) + 1,
-      status: 'Draft',
-      claimItems: [],
-    };
-    
-    const updatedClaims = [...currentClaims, newClaim];
-    updateAndPersistClaims(projectId, updatedClaims);
-    
-    return newClaim;
-  }, [projectId]);
+        const currentClaims = claims || [];
+        const newClaimNo =
+          (currentClaims.length > 0 ? Math.max(...currentClaims.map((c) => c.claimNo)) : 0) + 1;
+
+        const claimToAdd: Omit<Claim, 'id'> = {
+          ...newClaimData,
+          projectId,
+          claimNo: newClaimNo,
+          status: 'Draft',
+          claimItems: [],
+        };
+
+        try {
+          const docRef = await addDoc(claimsCollection, claimToAdd);
+          const newClaimWithId: Claim = { ...claimToAdd, id: docRef.id };
+          updateDoc(docRef, { id: docRef.id }); // Persist the ID back to the document
+          resolve(newClaimWithId);
+        } catch (serverError) {
+          const contextualError = new FirestorePermissionError({
+            path: claimsCollection.path,
+            operation: 'create',
+            requestResourceData: claimToAdd,
+          });
+          errorEmitter.emit('permission-error', contextualError);
+          resolve(null);
+        }
+      });
+    },
+    [user, projectId, claims]
+  );
+
 
   const updateClaim = useCallback((claimId: string, updates: Partial<Claim>) => {
-    const currentClaims = claimMemoryState[projectId] || [];
-    const updatedClaims = currentClaims.map((claim) =>
-      claim.id === claimId ? { ...claim, ...updates } : claim
-    );
-    updateAndPersistClaims(projectId, updatedClaims);
-  }, [projectId]);
+    if (!user || !projectId) {
+      console.error('User or project not available to update a claim.');
+      return;
+    }
+    const claimRef = doc(getFirestore(), 'companies', user.uid, 'projects', projectId, 'claims', claimId);
+    
+    updateDoc(claimRef, updates)
+      .catch(serverError => {
+          const contextualError = new FirestorePermissionError({
+              path: claimRef.path,
+              operation: 'update',
+              requestResourceData: updates,
+          });
+          errorEmitter.emit('permission-error', contextualError);
+      });
+  }, [user, projectId]);
 
   const deleteClaim = useCallback((claimId: string) => {
-    const currentClaims = claimMemoryState[projectId] || [];
-    const updatedClaims = currentClaims.filter((claim) => claim.id !== claimId);
-    updateAndPersistClaims(projectId, updatedClaims);
-  }, [projectId]);
+    if (!user || !projectId) {
+      console.error('User or project not available to delete a claim.');
+      return;
+    }
+    const claimRef = doc(getFirestore(), 'companies', user.uid, 'projects', projectId, 'claims', claimId);
+    
+    deleteDoc(claimRef)
+      .catch(serverError => {
+          const contextualError = new FirestorePermissionError({
+              path: claimRef.path,
+              operation: 'delete',
+          });
+          errorEmitter.emit('permission-error', contextualError);
+      });
+  }, [user, projectId]);
 
-  return { claims, addClaim, updateClaim, deleteClaim, isLoading };
+  return { claims: claims || [], addClaim, updateClaim, deleteClaim, isLoading: isAuthLoading || isClaimsLoading, error };
 };

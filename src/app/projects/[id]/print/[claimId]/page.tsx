@@ -17,6 +17,14 @@ import type {
   SovItem,
 } from '@/lib/types';
 
+import { useProjects } from '@/hooks/use-projects';
+import { useClaims } from '@/hooks/use-claims';
+import { useVariations } from '@/hooks/use-variations';
+import { useRfi } from '@/hooks/use-rfi';
+import { useEot } from '@/hooks/use-eot';
+import { useSchedule } from '@/hooks/use-schedule';
+import { useSov } from '@/hooks/use-sov';
+
 type ReportData = {
   project: Project;
   claim: Claim;
@@ -29,6 +37,59 @@ type ReportData = {
   allClaims: Claim[];
 };
 
+function ReportGenerator({
+  projectId,
+  claimId,
+  onDataLoaded,
+}: {
+  projectId: string;
+  claimId: string;
+  onDataLoaded: (data: ReportData) => void;
+}) {
+  const { projects, isLoading: projectsLoading } = useProjects();
+  const { claims, isLoading: claimsLoading } = useClaims(projectId);
+  const { variations, isLoading: variationsLoading } = useVariations(projectId);
+  const { rfis, isLoading: rfisLoading } = useRfi(projectId);
+  const { eots, isLoading: eotsLoading } = useEot(projectId);
+  const { tasks, isLoading: scheduleLoading } = useSchedule(projectId);
+  const { sovItems, isLoading: sovLoading } = useSov(projectId);
+
+  const isLoading =
+    projectsLoading ||
+    claimsLoading ||
+    variationsLoading ||
+    rfisLoading ||
+    eotsLoading ||
+    scheduleLoading ||
+    sovLoading;
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    const project = projects.find((p) => p.id === projectId);
+    const claim = claims.find((c) => c.id === claimId);
+    
+    if (project && claim) {
+       const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
+
+        onDataLoaded({
+            project,
+            claim,
+            companySettings,
+            variations,
+            rfis,
+            eots,
+            schedule: tasks,
+            sovItems,
+            allClaims: claims,
+        });
+    }
+
+  }, [isLoading, projectId, claimId, projects, claims, variations, rfis, eots, tasks, sovItems, onDataLoaded]);
+
+  return null; // This component doesn't render anything itself
+}
+
 export default function PrintReportPage() {
   const reportRef = useRef<HTMLDivElement>(null);
   const [reportData, setReportData] = useState<ReportData | null>(null);
@@ -39,48 +100,10 @@ export default function PrintReportPage() {
   const projectId = params.id as string;
   const claimId = params.claimId as string;
 
-  useEffect(() => {
-    if (!projectId || !claimId || typeof window === 'undefined') return;
-
-    try {
-      const projectJSON = localStorage.getItem('projects');
-      const allProjects: Project[] = projectJSON ? JSON.parse(projectJSON) : [];
-      const project = allProjects.find(p => p.id === projectId);
-
-      const claimsJSON = localStorage.getItem(`claims_${projectId}`);
-      const allClaims: Claim[] = claimsJSON ? JSON.parse(claimsJSON) : [];
-      const claim = allClaims.find(c => c.id === claimId);
-
-      if (!project || !claim) {
-        setStatus('Error: Project or Claim not found in localStorage.');
-        console.error('Project or Claim not found in localStorage.', { projectId, claimId });
-        return;
-      }
-
-      const companySettings = JSON.parse(localStorage.getItem('companySettings') || '{}');
-      const variations = JSON.parse(localStorage.getItem(`variations_${projectId}`) || '[]');
-      const rfis = JSON.parse(localStorage.getItem(`rfis_${projectId}`) || '[]');
-      const eots = JSON.parse(localStorage.getItem(`eots_${projectId}`) || '[]');
-      const schedule = JSON.parse(localStorage.getItem(`schedule_${projectId}`) || '[]');
-      const sovItems = JSON.parse(localStorage.getItem(`sov_${projectId}`) || '[]');
-
-      setReportData({
-        project,
-        claim,
-        companySettings,
-        variations,
-        rfis,
-        eots,
-        schedule,
-        sovItems,
-        allClaims
-      });
-      setStatus('Previewing Report');
-    } catch (error) {
-        setStatus('Error loading data from localStorage.');
-        console.error("Error loading data from localStorage:", error);
-    }
-  }, [projectId, claimId]);
+  const handleDataLoaded = useCallback((data: ReportData) => {
+    setReportData(data);
+    setStatus('Previewing Report');
+  }, []);
 
   const generatePdf = useCallback(async () => {
     if (!reportRef.current || !reportData) {
@@ -142,13 +165,20 @@ export default function PrintReportPage() {
     }
   }, [reportData]);
 
+  if (!projectId || !claimId) {
+    notFound();
+  }
+
   if (!reportData) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white text-gray-800">
-        <Loader2 className="mb-4 h-12 w-12 animate-spin" />
-        <h1 className="text-xl font-bold">Preparing Report...</h1>
-        <p>{status}</p>
-      </div>
+      <>
+        <ReportGenerator projectId={projectId} claimId={claimId} onDataLoaded={handleDataLoaded} />
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white text-gray-800">
+          <Loader2 className="mb-4 h-12 w-12 animate-spin" />
+          <h1 className="text-xl font-bold">Preparing Report...</h1>
+          <p>{status}</p>
+        </div>
+      </>
     );
   }
 

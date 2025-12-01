@@ -15,6 +15,7 @@ import { format, isValid } from 'date-fns';
 import { Label } from '../ui/label';
 import { Upload } from 'lucide-react';
 import Image from 'next/image';
+import { useClaims } from '@/hooks/use-claims';
 
 interface EditClaimFormProps {
   claim: Claim;
@@ -146,18 +147,10 @@ const ContractSummary = ({ project, variations, claim, totals, allClaims, proces
 export function EditClaimForm({ claim: initialClaim, onSave, project, variations }: EditClaimFormProps) {
   const [claim, setClaim] = useState<Claim>(initialClaim);
   const { sovItems } = useSov(claim.projectId);
+  const { claims: allClaims } = useClaims(claim.projectId);
   const { toast } = useToast();
   const router = useRouter();
-  const [allClaims, setAllClaims] = useState<Claim[]>([]);
   const photoInputRef = useRef<HTMLInputElement>(null);
-  
-  useEffect(() => {
-    if(project.id) {
-        const savedClaimsRaw = localStorage.getItem(`claims_${project.id}`);
-        const claims = savedClaimsRaw ? JSON.parse(savedClaimsRaw) : [];
-        setAllClaims(claims);
-    }
-  }, [project.id]);
 
 
   const approvedVariationsAsSov = useMemo(() => {
@@ -187,7 +180,7 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
   useEffect(() => {
     // This effect runs when the component mounts or when dependencies change.
     // It initializes the local state for editing the claim items.
-    if (allClaims.length > 0 && allClaimableItems.length > 0) {
+    if (allClaims && allClaimableItems.length > 0) {
         setLocalClaimItems(
             allClaimableItems.map(item => {
                 const existingClaimItem = initialClaim.claimItems?.find(ci => ci.id === item.id);
@@ -212,19 +205,6 @@ export function EditClaimForm({ claim: initialClaim, onSave, project, variations
                 };
             })
         );
-    } else if (allClaimableItems.length > 0) {
-        // Fallback for first claim where allClaims might be empty initially
-        setLocalClaimItems(allClaimableItems.map(item => ({
-            id: item.id,
-            claimId: initialClaim.id,
-            descriptionOfWork: item.description,
-            total: item.value,
-            previous: 0,
-            thisPeriod: 0,
-            totalCompleted: 0,
-            percentage: 0,
-            balance: item.value,
-        })));
     }
   }, [allClaimableItems, allClaims, initialClaim, getPreviouslyClaimedValue]);
 
