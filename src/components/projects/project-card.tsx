@@ -18,7 +18,6 @@ interface ProjectCardProps {
 }
 
 export function ProjectCard({ project }: ProjectCardProps) {
-  console.log('Project data in card:', project);
   const { updateProject, archiveProject } = useProjects();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isCalculating, setIsCalculating] = useState(true);
@@ -29,6 +28,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
   });
 
   useEffect(() => {
+    // This logic relies on localStorage, so it should only run on the client.
     if (typeof window === 'undefined') {
         setIsCalculating(false);
         return;
@@ -79,6 +79,24 @@ export function ProjectCard({ project }: ProjectCardProps) {
   const triggerFileUpload = () => {
     fileInputRef.current?.click();
   };
+  
+  if (!project || !project.id) {
+    return (
+      <Card className="flex h-full w-full flex-col justify-between overflow-hidden">
+        <div className="relative h-48 w-full">
+            <Skeleton className="h-full w-full" />
+        </div>
+        <div className="p-4">
+            <Skeleton className="h-6 w-3/4 mb-2" />
+            <Skeleton className="h-4 w-1/2" />
+        </div>
+          <CardFooter className="flex flex-col gap-2 p-4 pt-0">
+            <Skeleton className="h-2 w-full" />
+            <Skeleton className="h-4 w-24 ml-auto" />
+        </CardFooter>
+      </Card>
+    );
+  }
 
   return (
     <>

@@ -1,107 +1,89 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { Project } from '@/lib/types';
-import { useUser } from '@/firebase/provider';
+import { useUser } from '@/firebase';
 import {
-  collection,
-  doc,
   addDoc,
-  updateDoc,
+  collection,
   getFirestore,
+  updateDoc,
+  doc,
+  Query,
 } from 'firebase/firestore';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useMemoFirebase } from '@/firebase/provider';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
-export const useProjects = () => {
-  const { user } = useUser();
-  const firestore = getFirestore();
 
-  const projectsQuery = useMemoFirebase(
-    () =>
-      user
-        ? collection(firestore, 'companies', user.uid, 'projects')
-        : null,
-    [user, firestore]
-  );
+export const useProjects = () => {
+  const { user, isUserLoading: isAuthLoading } = useUser();
+
+  const projectsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(
+      getFirestore(),
+      'companies',
+      user.uid,
+      'projects'
+    ) as Query<Project>;
+  }, [user]);
 
   const {
-    data: allProjects,
-    isLoading,
+    data: projectsData,
+    isLoading: isProjectsLoading,
     error,
   } = useCollection<Project>(projectsQuery);
 
-  const projects = useMemo(
-    () => allProjects?.filter((p) => !p.isArchived) || [],
-    [allProjects]
-  );
-
-  const archivedProjects = useMemo(
-    () => allProjects?.filter((p) => p.isArchived) || [],
-    [allProjects]
-  );
-
   const addProject = useCallback(
-    (newProjectData: Omit<Project, 'id' | 'companyId' | 'logoUrl'>) => {
+    (newProjectData: Omit<Project, 'id' | 'companyId' | 'logoUrl' | 'isArchived'>) => {
       if (!user) {
-        console.error('Cannot add project: user not logged in.');
+        console.error('User not authenticated to add a project.');
         return;
       }
-      const projectsCollection = collection(
-        firestore,
-        'companies',
-        user.uid,
-        'projects'
-      );
+      const companyId = user.uid;
+      const projectsCollection = collection(getFirestore(), 'companies', companyId, 'projects');
+      
       const projectToAdd = {
         ...newProjectData,
-        companyId: user.uid,
+        companyId,
         isArchived: false,
         logoUrl: `https://picsum.photos/seed/${Date.now()}/600/400`,
       };
-      
-      addDoc(projectsCollection, projectToAdd).catch(err => {
-         errorEmitter.emit(
-          'permission-error',
-          new FirestorePermissionError({
-            path: projectsCollection.path,
-            operation: 'create',
-            requestResourceData: projectToAdd,
-          })
-        );
-      });
+
+      addDoc(projectsCollection, projectToAdd)
+        .catch(serverError => {
+            const contextualError = new FirestorePermissionError({
+                path: projectsCollection.path,
+                operation: 'create',
+                requestResourceData: projectToAdd,
+            });
+            errorEmitter.emit('permission-error', contextualError);
+        });
     },
-    [user, firestore]
+    [user]
   );
 
   const updateProject = useCallback(
     (projectId: string, updatedData: Partial<Project>) => {
       if (!user) {
-        console.error('Cannot update project: user not logged in.');
+        console.error('User not authenticated to update a project.');
         return;
       }
-      const projectRef = doc(
-        firestore,
-        'companies',
-        user.uid,
-        'projects',
-        projectId
-      );
+      const projectRef = doc(getFirestore(), 'companies', user.uid, 'projects', projectId);
       
-      updateDoc(projectRef, updatedData).catch(err => {
-         errorEmitter.emit(
-          'permission-error',
-          new FirestorePermissionError({
-            path: projectRef.path,
-            operation: 'update',
-            requestResourceData: updatedData,
-          })
-        );
-      });
+      updateDoc(projectRef, updatedData)
+        .catch(serverError => {
+            const contextualError = new FirestorePermissionError({
+                path: projectRef.path,
+                operation: 'update',
+                requestResourceData: updatedData,
+            });
+            errorEmitter.emit('permission-error', contextualError);
+        });
     },
-    [user, firestore]
+    [user]
   );
 
   const archiveProject = useCallback(
@@ -118,14 +100,24 @@ export const useProjects = () => {
     [updateProject]
   );
 
+  const activeProjects = useMemo(
+    () => projectsData?.filter((p) => !p.isArchived) || [],
+    [projectsData]
+  );
+
+  const archivedProjects = useMemo(
+    () => projectsData?.filter((p) => p.isArchived) || [],
+    [projectsData]
+  );
+
   return {
-    projects,
+    projects: activeProjects,
     archivedProjects,
     addProject,
     updateProject,
     archiveProject,
     unarchiveProject,
-    isLoading,
+    isLoading: isAuthLoading || isProjectsLoading,
     error,
   };
 };
